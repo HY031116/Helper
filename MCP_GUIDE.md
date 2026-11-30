@@ -4,7 +4,7 @@
 
 ## 这是什么
 
-开启 MCP 服务后，工作台助手会在本机回环地址（只监听 `127.0.0.1`）启动一个 MCP 端点，对外暴露 32 个工具。AI agent 通过 MCP 协议连接它，就像连接其他 MCP 服务器一样。典型用法：
+开启 MCP 服务后，工作台助手会在本机回环地址（只监听 `127.0.0.1`）启动一个 MCP 端点，对外暴露一组工具（具体数量与清单以应用内 `tools/list` 为准）。AI agent 通过 MCP 协议连接它，就像连接其他 MCP 服务器一样。典型用法：
 
 - 在 Cursor 里问「我今天还有什么没做完？」，它会调用本应用的查询工具拿真实数据回答。
 - 在 Claude Desktop 里说「把这份会议要点记成任务」，它会直接在工作台里创建任务。
@@ -51,9 +51,9 @@ stdio 方式适配所有支持 MCP 的客户端，直接使用工作台助手自
 
 注意：HTTP 配置里直接包含 token，请当作密码对待，不要分享或提交到仓库。服务重启后 URL 与 token 仍然有效；只有「轮换 token」会让旧配置立即失效。
 
-## 开放的能力（32 个工具）
+## 开放的能力（以应用内 tools/list 为准）
 
-工具名统一带 `workhelper_` 前缀，agent 在 `tools/list` 里能看到完整清单与参数说明：
+工具名统一带 `workhelper_` 前缀，agent 在 `tools/list` 里能看到完整清单与参数说明。下表是分类概览，具体工具以应用内实际返回为准：
 
 | 分类 | 工具 | 说明 |
 | --- | --- | --- |
@@ -95,7 +95,7 @@ stdio 方式适配所有支持 MCP 的客户端，直接使用工作台助手自
 
 ## 相关文件
 
-- `src/mcp/protocol.js`：协议核心与 32 个工具的映射（零运行时依赖）。
+- `src/mcp/protocol.js`：协议核心与工具注册映射（零运行时依赖，清单以应用内 `tools/list` 为准）。
 - `src/mcp/http-transport.js`：应用内 HTTP 传输（鉴权、会话、SSE）。
 - `src/mcp/stdio-proxy.js`：stdio ↔ HTTP 零依赖代理。
 - `src/mcp/endpoint.js`：端点发现文件 `mcp-endpoint.json` 的读写。
