@@ -1,0 +1,43 @@
+name: 体验反馈
+description: 界面、文案或交互上的不适
+title: "[UX]: "
+labels: ["ux"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: 应用版本
+      placeholder: v0.3.1
+    validations:
+      required: true
+  - type: dropdown
+    id: view
+    attributes:
+      label: 在哪个界面
+      options:
+        - 今天
+        - 清单
+        - 记录
+        - 设置
+        - 桌宠 / 托盘
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 哪里不舒服
+      description: 例如文案歧义、按钮找不到、窄窗口重叠、深色模式看不清
+    validations:
+      required: true
+  - type: textarea
+    id: expectation
+    attributes:
+      label: 你期望怎样
+    validations:
+      required: true
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: 截图（可选）
+      description: 上传前请确认图中没有待办内容或个人数据。

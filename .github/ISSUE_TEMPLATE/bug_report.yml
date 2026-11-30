@@ -1,0 +1,56 @@
+name: Bug 反馈
+description: 报告一个可复现的问题
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请把问题讲清楚，但**不要粘贴待办标题、备注内容、MCP token 或其他个人数据**。
+  - type: input
+    id: version
+    attributes:
+      label: 应用版本
+      description: 设置页显示的版本，或 Release 标签
+      placeholder: v0.3.1
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: 操作系统
+      options:
+        - Windows 11
+        - Windows 10
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 期望行为与实际行为
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: 日志或截图（可选）
+      description: 如有崩溃信息请附上；请自行打码个人数据与 token。
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认
+      options:
+        - label: 已确认不包含个人数据、任务内容或 MCP token
+          required: true

@@ -1,0 +1,46 @@
+name: 功能建议
+description: 提出一个改进想法
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        本项目以「记 → 排 → 做 → 收」为主线，已裁剪看板、日历、统计仪表盘、手动批量多选等能力。建议前请先看看是否属于已下线范围。
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解决什么问题
+      description: 描述真实场景，而不是直接给方案
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: 属于主线的哪一环
+      options:
+        - 记（记录待办/备忘）
+        - 排（安排与优先级）
+        - 做（执行与提醒）
+        - 收（工作记录与报告）
+        - 系统体验（托盘/快捷键/设置/MCP 等）
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 期望的结果
+      description: 做完之后你的工作流会有什么不同
+    validations:
+      required: true
+  - type: textarea
+    id: alternative
+    attributes:
+      label: 目前的替代做法（可选）
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认
+      options:
+        - label: 该建议不依赖已下线能力（如看板、日历、统计仪表盘、独立任务窗口）
+          required: false

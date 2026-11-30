@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 使用前先看 README
+    url: https://github.com/HY031116/Helper#readme
+    about: 安装、运行、开发命令与数据目录说明
+  - name: 产品需求与数据契约
+    url: https://github.com/HY031116/Helper/blob/master/docs/PRD.md
+    about: 了解主线范围与已裁剪能力
+  - name: MCP 服务使用说明
+    url: https://github.com/HY031116/Helper/blob/master/MCP_GUIDE.md
+    about: 连接外部 AI agent 的配置与安全边界
