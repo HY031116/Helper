@@ -149,7 +149,7 @@ function routeSemanticInput(text, options) {
 
   if (/^(你好|您好|嗨|哈喽|早上好|下午好|晚上好|嗨喽|hello|hi)\s*[，。！!?？]?\s*$/.test(intentText)) set('greeting', 'greeting', { confidence: 'high' });
   else if (/^(谢谢|感谢|多谢|辛苦了|ok|好的|谢谢啦)\s*[。！!]?\s*$/.test(intentText)) set('thanks', 'thanks', { confidence: 'high' });
-  else if (/(备忘录|笔记|这条|它).*(转为|转成|变成).*任务|(把|将).*(备忘录|笔记).*(转为|转成).*任务/.test(intentText)) set('memo_to_task', 'memo_to_task', { entityType: 'memo', protected: true, confidence: 'high' });
+  else if (/(备忘录|笔记|这条|它).*(转为|转成|变成).*(?:任务|待办)|(把|将).*(备忘录|笔记).*(转为|转成).*(?:任务|待办)/.test(intentText)) set('memo_to_task', 'memo_to_task', { entityType: 'memo', protected: true, confidence: 'high' });
   else if (/(删除|删掉|移除).*(备忘录|笔记)|(备忘录|笔记).*(删除|删掉|移除)/.test(intentText)) set('chat', 'memo_delete_request', { confidence: 'medium' });
   else if (/(置顶|取消置顶|不再置顶).*(备忘录|笔记|这条)|(备忘录|笔记).*(置顶|取消置顶)/.test(intentText)) set('chat', 'memo_pin_request', { confidence: 'medium' });
   else if (/(记到|记进|写到|写进|存到|存进|放到|放进|添加到|加入)(我的)?备忘录|新建备忘录|备忘一下/.test(intentText)) set('memo_create', 'memo_create', { entityType: 'memo', protected: true, confidence: 'high' });
@@ -171,8 +171,8 @@ function routeSemanticInput(text, options) {
   else if (/开始|动手做|着手|启动/.test(intentText)) set('update', 'update', { entityType: 'task' });
   else if (/创建|添加|记一下|安排|新建|帮我记|加一个|建一个|记个|记得|提醒我|要交|要去/.test(intentText) && !surfaceQuestion) set('create', 'implicit_create', { entityType: 'task' });
   else if (/(今天|明天|后天|周[一二三四五六日天]|\d{1,2}月\d{1,2}日|\d{1,2}[:：点])/.test(intentText) && !/天气|下雨|晴天|气温|温度|星期几|什么|哪些|几个|怎么|怎样|如何|为何|为什么|吗|呢|谁|哪|几|？|\?/.test(intentText)) set('create', 'timed_capture', { entityType: 'task', protected: true, confidence: 'high' });
-  else if (/(查|看看|看一下|查看|列|有什么|我的任务|最近|待办|做什么|干嘛|要做|安排|有哪些|都什么|那个任务|完成了吗|做完了吗)/.test(intentText)) set('query', 'task_query', { entityType: entityType === 'unknown' ? 'task' : entityType });
-  else if (/#[\u4e00-\u9fa5A-Za-z0-9_-]+.*任务|任务.*#[\u4e00-\u9fa5A-Za-z0-9_-]+/.test(intentText)) set('query', 'tag_query', { entityType: 'task' });
+  else if (/(查|看看|看一下|查看|列|有什么|我的(?:任务|待办)|最近|做什么|干嘛|要做|安排|有哪些|都什么|那个(?:任务|待办)|完成了吗|做完了吗)/.test(intentText)) set('query', 'task_query', { entityType: entityType === 'unknown' ? 'task' : entityType });
+  else if (/#[\u4e00-\u9fa5A-Za-z0-9_-]+.*(?:任务|待办)|(?:任务|待办).*#[\u4e00-\u9fa5A-Za-z0-9_-]+/.test(intentText)) set('query', 'tag_query', { entityType: 'task' });
   else set('chat', 'conversation', { confidence: 'low' });
 
   if (hasCompoundOperationCue(raw) && !config.expectedIntent && !config.contextEntityType) {

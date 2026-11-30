@@ -33,7 +33,7 @@ test('Agent 评测器：按结果、数据状态和待处理状态给出可读�
   assert.deepStrictEqual(failures, []);
 
   const unsafe = evaluator.evaluateTurn({ noDataMutation: true }, { type: 'confirm' }, before, after, store);
-  assert.deepStrictEqual(unsafe, ['本轮不应修改任务或备忘录']);
+  assert.deepStrictEqual(unsafe, ['本轮不应修改待办或备忘录']);
 });
 
 test('Agent 请求协调器：活动重复、完成重放和取消都不会创建第二次执行', () => {

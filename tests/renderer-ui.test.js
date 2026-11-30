@@ -183,21 +183,21 @@ test('应用品牌图标覆盖标题栏、窗口、托盘、通知和 Windows �
   assert.match(buildWin, /-ExePath \$exePath -IconPath \$iconPath/);
 });
 
-test('主导航和任务工具栏使用可聚焦控件', () => {
+test('主导航和待办工具栏使用可聚焦控件', () => {
   assert.match(html, /<nav class="sidebar" aria-label="主导航">/);
   assert.match(html, /<link rel="stylesheet" href="css\/icons\.css">/);
   assert.match(html, /<script src="js\/ui-icons\.js"><\/script>\s*<script src="js\/app\.js"><\/script>/);
   assert.match(iconApp, /id="ui-icon-sprite"/);
   assert.strictEqual((html.match(/class="nav-ico" aria-hidden="true"><svg class="ui-icon"/g) || []).length, 4);
   assert.match(iconCss, /\.ui-icon \{[\s\S]*?stroke: currentColor;[\s\S]*?stroke-width: 2;/);
-  assert.match(html, /id="sidebar-new" aria-label="新建任务"/);
+  assert.match(html, /id="sidebar-new" aria-label="新建待办"/);
   assert.match(html, /<button type="button" class="nav-item active"[^>]+aria-current="page"/);
   assert.doesNotMatch(html, /<div class="nav-item/);
   for (const view of ['today', 'list', 'records', 'settings']) {
     assert.match(html, new RegExp(`<button type="button" class="nav-item[^"]*" data-view="${view}"`));
   }
-  assert.match(html, /<div class="task-search-row">\s*<input id="search-input" type="search" aria-label="搜索任务"/);
-  assert.match(html, /<div class="quick-add">\s*<input id="quick-input" aria-label="快速添加任务"/);
+  assert.match(html, /<div class="task-search-row">\s*<input id="search-input" type="search" aria-label="搜索待办"/);
+  assert.match(html, /<div class="quick-add">\s*<input id="quick-input" aria-label="快速添加待办"/);
   assert.match(html, /id="btn-quick-add">快速添加<\/button>/);
   assert.match(html, /id="btn-new">详细创建<\/button>/);
   assert.match(app, /viewScrollPositions\.set\(previousView, content\.scrollTop\)/);
@@ -254,7 +254,7 @@ test('视图切换保留各自滚动位置且重复选择不会跳回顶部', ()
   assert.strictEqual(content.scrollTop, 135);
 });
 
-test('高频任务操作和设置开关暴露键盘与状态语义', () => {
+test('高频待办操作和设置开关暴露键盘与状态语义', () => {
   assert.match(app, /<button type="button" class="task-check"[^>]+aria-label=/);
   assert.match(app, /class="tname task-title-btn" aria-expanded=/);
   assert.match(app, /role="switch" aria-checked=/);
@@ -268,7 +268,7 @@ test('高频任务操作和设置开关暴露键盘与状态语义', () => {
   assert.doesNotMatch(app, /◈|↻/);
 });
 
-test('任务行复选框完成任务，标题按钮展开详情', async () => {
+test('待办行复选框完成待办，标题按钮展开详情', async () => {
   const row = { dataset: { id: '1' } };
   const taskCheck = {};
   const makeTarget = (control) => ({
@@ -298,7 +298,7 @@ test('任务行复选框完成任务，标题按钮展开详情', async () => {
   assert.strictEqual(run(`expandedIds.has('d1')`), true);
 });
 
-test('任务低频操作收进统一菜单并支持方向键浏览', () => {
+test('待办低频操作收进统一菜单并支持方向键浏览', () => {
   assert.match(iconApp, /function uiIcon\(name, extraClass\)/);
   assert.match(app, /\$\{uiIcon\('ellipsis'\)\}/);
   assert.match(app, /\['delete', 'trash', '删除', 'danger'\]/);
@@ -344,7 +344,7 @@ test('任务低频操作收进统一菜单并支持方向键浏览', () => {
   assert.strictEqual(items[1].focused, true);
 });
 
-test('任务上下文 Agent 独立小窗已下线，主窗口不再保留唤起入口', () => {
+test('待办上下文 Agent 独立小窗已下线，主窗口不再保留唤起入口', () => {
   assert.ok(!fs.existsSync(path.join(ROOT, 'src/renderer/task-agent')));
   assert.doesNotMatch(app, /task-agent-btn|openTaskAgent|window\.api\.taskAgent/);
   assert.doesNotMatch(html, /id="m-agent"/);
@@ -353,7 +353,7 @@ test('任务上下文 Agent 独立小窗已下线，主窗口不再保留唤起�
   assert.doesNotMatch(main, /createTaskAgentWindow|'task-agent:open'|'task-agent:close'|isTaskAgentSender/);
 });
 
-/* 任务对话小窗运行时：预览确认流 + 非任务操作回退全局对话 */
+/* 待办对话小窗运行时：预览确认流 + 非待办操作回退全局对话 */
 function fakeTaElement(tag) {
   const children = [];
   const listeners = {};
@@ -409,7 +409,7 @@ test('快速添加同时支持按钮和回车，并防止重复提交', () => {
   assert.match(app, /#btn-quick-add'\)\.addEventListener\('click', createQuickTask\)/);
   assert.match(app, /if \(e\.key !== 'Enter'\) return;\s*e\.preventDefault\(\);\s*createQuickTask\(\)/);
   assert.match(app, /toast\(`已创建「\$\{createdTitle\}」/);
-  assert.match(app, /await refreshTasksAfterMutation\('任务已创建，但列表刷新失败'\)/);
+  assert.match(app, /await refreshTasksAfterMutation\('待办已创建，但列表刷新失败'\)/);
   assert.match(app, /setQuickCreateBusy\(input, button, true\)/);
   assert.match(app, /if \(input\.value\.trim\(\) === raw\) input\.value = ''/);
 
@@ -427,21 +427,21 @@ test('快速添加同时支持按钮和回车，并防止重复提交', () => {
   assert.strictEqual(button.textContent, '快速添加');
 });
 
-test('任务写入成功与列表刷新失败使用独立反馈', () => {
+test('待办写入成功与列表刷新失败使用独立反馈', () => {
   assert.match(app, /async function refreshTasksAfterMutation\(message\)[\s\S]*toast\(`\$\{message\}：\$\{error\.message\}`, 5000, null, 'warn'\)/);
 
   const quickFlow = app.match(/async function createQuickTask\(\) \{([\s\S]*?)\n  \}\n  \$\('#quick-input'\)/)[1];
-  assert.ok(quickFlow.indexOf('toast(`已创建') < quickFlow.indexOf("await refreshTasksAfterMutation('任务已创建，但列表刷新失败')"));
+  assert.ok(quickFlow.indexOf('toast(`已创建') < quickFlow.indexOf("await refreshTasksAfterMutation('待办已创建，但列表刷新失败')"));
   assert.match(quickFlow, /catch \(err\) \{\s*toast\('创建失败：'/);
 
   const modalFlow = app.slice(app.indexOf('async function saveModal(event)'), app.indexOf('async function deleteEditingTask'));
   assert.ok(modalFlow.indexOf("toast(`${wasEditing ? '已保存' : '已创建'}") < modalFlow.indexOf('await refreshTasksAfterMutation'));
 
   const memoFlow = app.slice(app.indexOf("$('#memo-to-task').addEventListener"), app.indexOf("$('#memo-delete').addEventListener"));
-  assert.ok(memoFlow.indexOf('toast(`已创建任务') < memoFlow.indexOf('await refreshTasksAfterMutation'));
+  assert.ok(memoFlow.indexOf('toast(`已创建待办') < memoFlow.indexOf('await refreshTasksAfterMutation'));
 });
 
-test('快速添加预览展示解析结果并明确普通任务兜底', () => {
+test('快速添加预览展示解析结果并明确普通待办兜底', () => {
   const preview = { classList: fakeClassList(['hidden']), innerHTML: '' };
   const run = loadRendererRuntime({ '#quick-preview': preview });
 
@@ -458,12 +458,12 @@ test('快速添加预览展示解析结果并明确普通任务兜底', () => {
 
   run(`renderQuickPreview('买牛奶', { intent: 'chat', params: {} })`);
   assert.strictEqual(preview.classList.contains('fallback'), true);
-  assert.match(preview.innerHTML, /普通任务/);
+  assert.match(preview.innerHTML, /普通待办/);
   assert.match(preview.innerHTML, /买牛奶/);
   assert.match(app, /token !== quickParseToken \|\| \$\('#quick-input'\)\.value\.trim\(\) !== value/);
 });
 
-test('任务编辑使用语义表单、内联校验和提交中状态', () => {
+test('待办编辑使用语义表单、内联校验和提交中状态', () => {
   assert.match(html, /id="modal-mask" aria-hidden="true">\s*<div class="modal task-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">/);
   assert.match(html, /<form id="task-form" novalidate>/);
   assert.match(html, /id="m-title"[^>]+required aria-describedby="m-title-error"/);
@@ -484,16 +484,16 @@ test('任务编辑使用语义表单、内联校验和提交中状态', () => {
   const title = { attrs: {}, setAttribute(name, value) { this.attrs[name] = value; }, focus() {} };
   const error = { textContent: '', classList: fakeClassList(['hidden']) };
   const run = loadRendererRuntime({ '#m-title': title, '#m-title-error': error });
-  run(`setTitleError('请输入任务标题')`);
+  run(`setTitleError('请输入待办标题')`);
   assert.strictEqual(title.attrs['aria-invalid'], 'true');
-  assert.strictEqual(error.textContent, '请输入任务标题');
+  assert.strictEqual(error.textContent, '请输入待办标题');
   assert.strictEqual(error.classList.contains('hidden'), false);
   run(`setTitleError('')`);
   assert.strictEqual(title.attrs['aria-invalid'], 'false');
   assert.strictEqual(error.classList.contains('hidden'), true);
 });
 
-test('任务弹窗以统一事务状态锁定字段并保持操作按钮宽度', () => {
+test('待办弹窗以统一事务状态锁定字段并保持操作按钮宽度', () => {
   const makeControl = (text) => ({
     attrs: {}, disabled: false, textContent: text || '',
     setAttribute(name, value) { this.attrs[name] = value; }
@@ -519,7 +519,7 @@ test('任务弹窗以统一事务状态锁定字段并保持操作按钮宽度',
     __querySelectorAll: (selector) => selector.startsWith('#task-form ') ? controls : []
   });
 
-  run(`editingTask = { id: 7, title: '测试任务' }; setModalBusy(true, 'archive')`);
+  run(`editingTask = { id: 7, title: '测试待办' }; setModalBusy(true, 'archive')`);
   assert.strictEqual(form.attrs['aria-busy'], 'true');
   assert.ok(controls.every((control) => control.disabled));
   assert.strictEqual(close.disabled, true);
@@ -538,22 +538,22 @@ test('任务弹窗以统一事务状态锁定字段并保持操作按钮宽度',
   assert.match(css, /\.task-modal \.m-actions \.btn \{ padding-inline: 8px; white-space: nowrap; \}/);
 });
 
-test('任务删除需确认，归档与恢复失败时保留编辑上下文', () => {
+test('待办删除需确认，归档与恢复失败时保留编辑上下文', () => {
   const deleteFlow = app.slice(app.indexOf('async function deleteEditingTask()'), app.indexOf('async function archiveEditingTask()'));
   const archiveFlow = app.slice(app.indexOf('async function archiveEditingTask()'), app.indexOf('async function unarchiveEditingTask()'));
   const unarchiveFlow = app.slice(app.indexOf('async function unarchiveEditingTask()'), app.indexOf('/* ---------- AI 对话 ---------- */'));
-  assert.match(deleteFlow, /confirmDialog\(`确定删除任务/);
+  assert.match(deleteFlow, /confirmDialog\(`确定删除待办/);
   assert.ok(deleteFlow.indexOf('await window.api.tasks.remove(id)') < deleteFlow.indexOf('closeModal(false)'));
   assert.match(deleteFlow, /return \{ focusTarget: '#sidebar-new' \}/);
   assert.ok(archiveFlow.indexOf('await window.api.tasks.archive(id)') < archiveFlow.indexOf('closeModal(false)'));
-  assert.match(archiveFlow, /setModalError\('归档失败，请稍后重试。任务内容仍保留在窗口中。'\)/);
+  assert.match(archiveFlow, /setModalError\('归档失败，请稍后重试。待办内容仍保留在窗口中。'\)/);
   assert.match(archiveFlow, /#m-archive'\)\.focus\(\{ preventScroll: true \}\)/);
   assert.ok(unarchiveFlow.indexOf('await window.api.tasks.unarchive(id)') < unarchiveFlow.indexOf('closeModal(false)'));
-  assert.match(unarchiveFlow, /setModalError\('恢复失败，请稍后重试。任务内容仍保留在窗口中。'\)/);
+  assert.match(unarchiveFlow, /setModalError\('恢复失败，请稍后重试。待办内容仍保留在窗口中。'\)/);
   assert.match(unarchiveFlow, /#m-unarchive'\)\.focus\(\{ preventScroll: true \}\)/);
 });
 
-test('任务弹窗保护未保存内容并保证截止日期完整显示', () => {
+test('待办弹窗保护未保存内容并保证截止日期完整显示', () => {
   assert.match(html, /<label for="m-due-date">截止日期<\/label>\s*<div class="due-row">\s*<input id="m-due-date" type="date">\s*<input id="m-due-time" type="time" value="18:00"/);
   assert.match(css, /\.due-row \{ display: flex; gap: 6px; align-items: center; \}/);
   assert.match(app, /let modalInitialSnapshot = ''/);
@@ -569,7 +569,7 @@ test('任务弹窗保护未保存内容并保证截止日期完整显示', () =>
   assert.match(app, /\$\('#m-due-date'\)\.value = due\.date;\s*\$\('#m-due-time'\)\.value = due\.time;/);
   assert.match(app, /captureModalInitialState\(\);\s*const mask = \$\('#modal-mask'\)/);
   assert.match(app, /console\.error\('\[task-modal\] save failed:', err\)/);
-  assert.match(app, /setModalError\('保存失败，请稍后重试。任务内容仍保留在窗口中。'\)/);
+  assert.match(app, /setModalError\('保存失败，请稍后重试。待办内容仍保留在窗口中。'\)/);
 });
 
 test('确认框遵循安全的原生键盘行为', () => {
@@ -667,13 +667,13 @@ test('确认操作可保留待解决状态并在重绘后恢复到新控件', as
   assert.strictEqual(fresh.focusOptions.preventScroll, true);
 });
 
-test('设置中的破坏性任务操作均需确认且文案准确', () => {
-  assert.match(app, /id="btn-reset">\$\{uiIcon\('refresh'\)\}<span>重置任务<\/span><\/button>/);
-  assert.match(app, /#btn-reset'\)\.addEventListener\('click', \(\) => \{\s*confirmDialog\('确定用初始演示任务替换当前全部任务吗？/);
+test('设置中的破坏性待办操作均需确认且文案准确', () => {
+  assert.match(app, /id="btn-reset">\$\{uiIcon\('refresh'\)\}<span>重置待办<\/span><\/button>/);
+  assert.match(app, /#btn-reset'\)\.addEventListener\('click', \(\) => \{\s*confirmDialog\('确定用初始演示待办替换当前全部待办吗？/);
   assert.match(app, /备忘录不受影响。', async \(\) => \{\s*tasks = await window\.api\.tasks\.reset\(\)/);
-  assert.match(app, /<div class="sr-t">清空全部任务<\/div>/);
-  assert.match(app, /confirmDialog\('确定要清空全部任务吗？此操作不可恢复，备忘录不受影响。'/);
-  assert.match(app, /}, '清空任务'\)/);
+  assert.match(app, /<div class="sr-t">清空全部待办<\/div>/);
+  assert.match(app, /confirmDialog\('确定要清空全部待办吗？此操作不可恢复，备忘录不受影响。'/);
+  assert.match(app, /}, '清空待办'\)/);
   assert.doesNotMatch(app, /<div class="sr-t">清空全部数据<\/div>/);
 });
 
@@ -711,13 +711,13 @@ test('无独立错误面板的异步操作不会静默失败', () => {
   assert.match(app, /toast\('操作未完成，请稍后重试', 4500, null, 'err'\)/);
 });
 
-test('所有界面完成入口复用重复任务完成语义', () => {
+test('所有界面完成入口复用重复待办完成语义', () => {
   assert.match(app, /if \(next === 'done'\) await toggleDone\(t\)/);
   assert.match(app, /if \(t\.status === 'done'\) \{\s*await window\.api\.tasks\.update\(t\.id, \{ status: 'todo' \}\)/);
   assert.match(app, /const res = await window\.api\.tasks\.complete\(t\.id\)/);
 });
 
-test('任务完成反馈在列表刷新前可见', async () => {
+test('待办完成反馈在列表刷新前可见', async () => {
   const calls = [];
   const row = {
     classList: {
@@ -740,7 +740,7 @@ test('任务完成反馈在列表刷新前可见', async () => {
   assert.deepStrictEqual(calls, ['complete', 'toast', 'class:just-done', 'delay:220', 'refresh']);
 });
 
-test('单任务写操作立即锁定整行并拒绝重复提交', async () => {
+test('单待办写操作立即锁定整行并拒绝重复提交', async () => {
   const rowButton = { disabled: false };
   const row = {
     attrs: {},
@@ -810,7 +810,7 @@ test('快捷键设置使用友好显示且聚焦时保留原值', () => {
 });
 
 test('真实模型设置明确数据范围并校验自定义服务地址', () => {
-  assert.match(app, /当前输入、最近 6 轮对话、与当前问题最相关的最多 40 条未归档任务和 30 条备忘录摘要会发送给所选服务商/);
+  assert.match(app, /当前输入、最近 6 轮对话、与当前问题最相关的最多 40 条未归档待办和 30 条备忘录摘要会发送给所选服务商/);
   assert.match(app, /settings\.aiProvider !== 'custom' \|\| !!settings\.aiBaseUrl/);
   assert.match(app, /s\.aiStage === 'llm'/);
 });
@@ -835,13 +835,13 @@ test('助手输入支持多行、提交中状态和失败重试', () => {
   assert.doesNotMatch(app, /暂时没有处理成功：\$\{e\.message\}/);
   assert.match(app, /function retryAction\(retry, draft\)/);
   assert.match(app, /actions\.remove\(\);\s*retry\(\)/);
-  assert.match(app, /操作已完成，但任务列表没有刷新。请稍后重新打开当前视图。/);
+  assert.match(app, /操作已完成，但待办列表没有刷新。请稍后重新打开当前视图。/);
   assert.match(app, /result\.degraded \? \(result\.degradeNotice \|\| '模型服务短暂异常，已进入受控降级。'/);
   assert.match(app, /if \(result\.retryable && retry\)/);
   assert.match(app, /if \(result\.resumed && result\.retryText\)/);
   assert.match(app, /label: '重试刚才回答'/);
   assert.match(app, /run: \(\) => runPrompt\(result\.retryText\)/);
-  assert.match(app, /memo_split: '已拆成任务'/);
+  assert.match(app, /memo_split: '已拆成待办'/);
   assert.match(app, /plan: `已完成 \$\{Array\.isArray\(result\.operations\) \? result\.operations\.length : 0\} 项操作`/);
   assert.match(app, /result\.type === 'plan'/);
   assert.match(main, /function persistAiExchange\(userText, result\)/);
@@ -1016,7 +1016,7 @@ test('助手刷新失败不重新执行命令，重试操作触发后立即消�
   assert.strictEqual(result.requested, 1);
   assert.strictEqual(result.retryShown, 0);
   assert.strictEqual(result.message, '操作成功');
-  assert.match(result.notices[0], /任务列表没有刷新/);
+  assert.match(result.notices[0], /待办列表没有刷新/);
 });
 
 test('助手重启后可重试失败的澄清回答而不重复写入用户消息', () => {
@@ -1073,7 +1073,7 @@ test('助手歧义选择走结构化解析，并提供上下文下一步', () =>
       { label: '开始下一项', prompt: '开始 季度方案' },
       { label: 123, prompt: '无效建议' },
       { label: '重新安排', prompt: '怎么安排今天的优先级' },
-      { label: '不会展示', prompt: '查看我的任务' }
+      { label: '不会展示', prompt: '查看我的待办' }
     ]
   }))`));
   assert.deepStrictEqual(followUps, [
@@ -1093,7 +1093,7 @@ test('助手歧义选择走结构化解析，并提供上下文下一步', () =>
     '客户记录 · 置顶 · 等待确认预算'
   );
   assert.match(app, /memo_delete: '已删除备忘录'/);
-  assert.match(app, /memo_to_task: '已转为任务'/);
+  assert.match(app, /memo_to_task: '已转为待办'/);
   assert.match(app, /Promise\.all\(\[refreshTasks\(\), refreshMemos\(\)\]\)/);
   assert.match(app, /String\(result\.type\)\.startsWith\('memo_'\)/);
 });
@@ -1222,14 +1222,14 @@ test('助手持续展示待处理上下文并让模型故障可恢复', () => {
 });
 
 test('助手快捷入口不写入演示数据且支持安全清空历史', () => {
-  assert.match(html, /class="chip" data-ai-action="new-task">新建任务/);
+  assert.match(html, /class="chip" data-ai-action="new-task">新建待办/);
   assert.doesNotMatch(html, /data-prompt="明天下午3点 交周报/);
   assert.doesNotMatch(html, /data-prompt="把 写季度方案 拆成三步/);
   assert.match(html, /data-prompt="看看我的备忘录">查看备忘/);
   assert.match(html, /id="ai-clear" title="清空对话" aria-label="清空对话"/);
   assert.match(app, /if \(chip\.dataset\.aiAction === 'new-task'\)[\s\S]*?openModal\(null\)/);
   assert.match(app, /window\.api\.chat\.clear\(\)/);
-  assert.match(app, /清空当前对话吗？任务和备忘录不会受影响。/);
+  assert.match(app, /清空当前对话吗？待办和备忘录不会受影响。/);
   assert.match(app, /addMsg\('ai', assistantStatusSummary\(\)\)/);
 });
 
@@ -1291,7 +1291,7 @@ test('桌宠自由拖放并通过独立小窗提供概览和连续 Agent 对话'
   assert.doesNotMatch(petHtml, /data-pet="board"|data-pet="cal"|data-pet="stat"|data-pet="trash"/);
   assert.match(petCss, /\.pet-bubble \{[\s\S]*?width: calc\(100% - 8px\);[\s\S]*?max-width: none;/);
   assert.match(petCss, /\.pet-bubble \{[\s\S]*?-webkit-line-clamp: 4;[\s\S]*?overflow: hidden;/);
-  assert.match(petHtml, /id="pet-reminder"[^>]+aria-label="查看提醒任务"/);
+  assert.match(petHtml, /id="pet-reminder"[^>]+aria-label="查看提醒待办"/);
   assert.match(petCss, /\.pm-reminder \{[\s\S]*?transition:/);
   assert.match(petCss, /\.pet-menu\.has-reminder \.pm-next \{ display: none; \}/);
   assert.match(petCss, /@media \(prefers-reduced-motion: reduce\)/);
@@ -1477,7 +1477,7 @@ test('桌宠视图工具栏支持二维方向键且只保留一个 Tab 入口', 
   assert.match(petApp, /else target = \(index \+ 3\) % items\.length/);
 });
 
-test('提醒可从系统通知、主界面和桌宠准确继续到对应任务', () => {
+test('提醒可从系统通知、主界面和桌宠准确继续到对应待办', () => {
   assert.match(preload, /'app:open-task'/);
   assert.match(app, /async function openReminderTask\(data\)/);
   assert.match(app, /tasks\.find\(\(item\) => item\.id === id\)/);
@@ -1591,7 +1591,7 @@ test('分段控件支持方向键移动并维持单一 Tab 停靠点', () => {
   assert.deepStrictEqual(radios.map((radio) => radio.tabIndex), [-1, 0, -1]);
 });
 
-test('任务筛选使用单一 Tab 停靠点并支持方向键切换', () => {
+test('待办筛选使用单一 Tab 停靠点并支持方向键切换', () => {
   let buttons;
   const makeButton = (pressed, hidden = false) => {
     const attrs = { 'aria-pressed': String(pressed) };
@@ -1628,7 +1628,7 @@ test('任务筛选使用单一 Tab 停靠点并支持方向键切换', () => {
 
 test('无历史对话时助手直接汇报工作状态', () => {
   assert.match(app, /const overdue = active\.filter/);
-  assert.match(app, /当前有 \$\{overdue\.length\} 项逾期任务/);
+  assert.match(app, /当前有 \$\{overdue\.length\} 项逾期待办/);
   assert.doesNotMatch(app, /想记点什么？直接说就行，例如/);
 });
 
@@ -1650,17 +1650,17 @@ test('界面样式包含窄容器和低动态偏好支持', () => {
   assert.match(css, /\.task-row:focus-within \.task-more/);
   // 分层与印章使用渐变，但应避免全局滥用：只允许在指定的「思笺 / 印章 / 展开淡墨」签名元素内出现 gradient
   assert.match(css, /\.msg-reasoning[\s\S]*?\.(?:msg-reasoning-seal|msg-reasoning-body|msg-reasoning::before)[\s\S]*?(?:linear|radial)-gradient\(/);
-  // 不允许在任务行、表单、工具按钮、弹窗外的通用表面层滥用 gradient 做假分层
+  // 不允许在待办行、表单、工具按钮、弹窗外的通用表面层滥用 gradient 做假分层
   const surfaceAbuse = css.match(/\.(?:task-row|sidebar|panel-surface|toolbar|nav-item|m-actions|trash-row|batch-bar|memo-workspace|board-card)\s*\{[^}]*?(?:linear|radial)-gradient\(/g);
   assert.ok(surfaceAbuse === null, `通用表面层不应滥用 gradient：${JSON.stringify(surfaceAbuse||[])}`);
   assert.match(css, /\.board-cols \{[^}]*overflow-x: auto;/);
   assert.match(css, /@container \(max-width: 560px\)[\s\S]*?\.trash-row \{ grid-template-columns: 1fr; align-items: start; \}/);
 });
 
-test('窗口控件和任务弹窗提供明确语义与小窗布局', () => {
+test('窗口控件和待办弹窗提供明确语义与小窗布局', () => {
   assert.match(html, /id="tb-min"[^>]+aria-label="最小化窗口"/);
   assert.match(html, /id="tb-max"[^>]+aria-label="最大化窗口"/);
-  assert.match(html, /id="m-close"[^>]+aria-label="关闭任务编辑"/);
+  assert.match(html, /id="m-close"[^>]+aria-label="关闭待办编辑"/);
   assert.match(html, /id="tb-min"[^>]*>[\s\S]*?href="#ui-i-minus"/);
   assert.match(html, /id="tb-max"[^>]*>[\s\S]*?href="#ui-i-square"/);
   assert.match(html, /id="tb-quit"[^>]*>[\s\S]*?href="#ui-i-x"/);
@@ -1677,7 +1677,7 @@ test('窗口控件和任务弹窗提供明确语义与小窗布局', () => {
   assert.match(css, /\.task-detail \{[\s\S]*?background: transparent;[\s\S]*?border-left: 2px solid/);
 });
 
-test('任务弹窗固定操作区并让字段区独立滚动', () => {
+test('待办弹窗固定操作区并让字段区独立滚动', () => {
   assert.match(html, /class="modal task-modal" role="dialog"/);
   assert.match(html, /<form id="task-form" novalidate>\s*<div class="task-modal-fields">[\s\S]*?<div class="m-actions">/);
   assert.match(css, /\.task-modal \{[^}]*display: flex;[^}]*overflow: hidden;/);
@@ -1714,7 +1714,7 @@ test('统计与看板日历已裁剪，记录视图就位并保留报告基建',
   assert.match(css, /\.report-degrade-reason \{[^}]*color: var\(--warn\)/);
 });
 
-test('任务列表拖拽排序阻止并发写入并在失败后恢复原界面', async () => {
+test('待办列表拖拽排序阻止并发写入并在失败后恢复原界面', async () => {
   let release;
   let reorderCalls = 0;
   const pending = new Promise((resolve) => { release = resolve; });
@@ -1731,8 +1731,8 @@ test('任务列表拖拽排序阻止并发写入并在失败后恢复原界面',
     toast = (message) => testValues.toasts.push(message);
     refreshTasksAfterMutation = async () => {};
   `);
-  const first = run(`commitTaskOrder([2, 1], testValues.item, '已调整任务顺序', '刷新失败')`);
-  const duplicate = await run(`commitTaskOrder([1, 2], testValues.item, '已调整任务顺序', '刷新失败')`);
+  const first = run(`commitTaskOrder([2, 1], testValues.item, '已调整待办顺序', '刷新失败')`);
+  const duplicate = await run(`commitTaskOrder([1, 2], testValues.item, '已调整待办顺序', '刷新失败')`);
   assert.strictEqual(duplicate, false);
   assert.strictEqual(reorderCalls, 1);
   assert.strictEqual(surfaceAttrs['aria-busy'], 'true');
@@ -1745,16 +1745,16 @@ test('任务列表拖拽排序阻止并发写入并在失败后恢复原界面',
     window.api.tasks.reorder = async () => { throw new Error('写入失败'); };
     playTransientClass = (element, name) => element.classList.add(name);
   `);
-  assert.strictEqual(await run(`commitTaskOrder([2, 1], testValues.item, '已调整任务顺序', '刷新失败')`), false);
+  assert.strictEqual(await run(`commitTaskOrder([2, 1], testValues.item, '已调整待办顺序', '刷新失败')`), false);
   assert.strictEqual(run('taskReorderBusy'), false);
   assert.strictEqual(surfaceAttrs['aria-busy'], 'false');
   assert.strictEqual(item.classList.contains('reorder-error'), true);
-  assert.match(toasts[toasts.length - 1], /任务仍在原位置/);
+  assert.match(toasts[toasts.length - 1], /待办仍在原位置/);
   assert.match(css, /\.task-row\.reorder-commit,[\s\S]*?animation: reorderCommit/);
   assert.match(css, /\.task-row\.reorder-error,[\s\S]*?animation: reorderError/);
 });
 
-test('清单支持键盘重排并在重绘后恢复到同一任务', async () => {
+test('清单支持键盘重排并在重绘后恢复到同一待办', async () => {
   const orders = [];
   const makeItem = (id) => ({
     dataset: { id: String(id) },
@@ -1785,7 +1785,7 @@ test('清单支持键盘重排并在重绘后恢复到同一任务', async () =>
   assert.match(app, /aria-keyshortcuts="Alt\+ArrowUp Alt\+ArrowDown"/);
 });
 
-test('任务搜索、今日空态与清单视图形成完整且一致的工作流', () => {
+test('待办搜索、今日空态与清单视图形成完整且一致的工作流', () => {
   const container = {
     innerHTML: '',
     querySelector(selector) {
@@ -1795,13 +1795,13 @@ test('任务搜索、今日空态与清单视图形成完整且一致的工作�
   };
   const runSearch = loadRendererRuntime({ __testValues: { container } });
   runSearch(`currentSearch = '不存在'; renderList(testValues.container, [])`);
-  assert.match(container.innerHTML, /没有匹配的任务/);
+  assert.match(container.innerHTML, /没有匹配的待办/);
   assert.match(container.innerHTML, /id="empty-clear-search">清除搜索/);
-  assert.doesNotMatch(container.innerHTML, /还没有任务/);
+  assert.doesNotMatch(container.innerHTML, /还没有待办/);
 
   runSearch(`currentSearch = ''; renderList(testValues.container, [])`);
-  assert.match(container.innerHTML, /还没有任务/);
-  assert.match(container.innerHTML, /id="empty-new-task">新建任务/);
+  assert.match(container.innerHTML, /还没有待办/);
+  assert.match(container.innerHTML, /id="empty-new-task">新建待办/);
 
   const listSub = { textContent: '占位' };
   const runTasks = loadRendererRuntime({
@@ -1810,8 +1810,8 @@ test('任务搜索、今日空态与清单视图形成完整且一致的工作�
   });
   runTasks(`
     tasks = [
-      { id: 1, title: '可见任务', status: 'todo', order: 1, createdAt: 1 },
-      { id: 2, title: '归档任务', status: 'archived', order: 2, createdAt: 2 }
+      { id: 1, title: '可见待办', status: 'todo', order: 1, createdAt: 1 },
+      { id: 2, title: '归档待办', status: 'archived', order: 2, createdAt: 2 }
     ];
     listTab = 'tasks';
     renderTasks();
@@ -2033,9 +2033,9 @@ test('回收站明确删除时间、单项永久删除和部分失败状态', ()
   assert.match(app, /`删除于 \$\{memoTime\(item\.deletedAt\)\}`/);
   assert.match(app, /list\.setAttribute\('role', 'list'\)/);
   assert.match(app, /class="trash-row" role="listitem"/);
-  assert.match(app, /data-purge-task="\$\{t\.id\}" aria-label="永久删除任务/);
+  assert.match(app, /data-purge-task="\$\{t\.id\}" aria-label="永久删除待办/);
   assert.match(app, /data-purge-memo="\$\{memo\.id\}" aria-label="永久删除备忘录/);
-  assert.match(app, /class="trash-kind task">\$\{uiIcon\('tasks'\)\}<span>任务<\/span>/);
+  assert.match(app, /class="trash-kind task">\$\{uiIcon\('tasks'\)\}<span>待办<\/span>/);
   assert.match(app, /class="trash-kind memo">\$\{uiIcon\('memos'\)\}<span>备忘录<\/span>/);
   assert.match(app, /data-restore-task="\$\{t\.id\}"[^>]*>\$\{uiIcon\('undo'\)\}<span>恢复<\/span>/);
   assert.match(app, /data-purge-task="\$\{t\.id\}"[^>]*>\$\{uiIcon\('trash'\)\}<span>永久删除<\/span>/);
@@ -2057,9 +2057,9 @@ test('回收站明确删除时间、单项永久删除和部分失败状态', ()
 test('数据导入区分解析、部分写入与刷新结果', () => {
   assert.match(app, /runSettingsAction\(importButton, '导入中…'/);
   assert.match(app, /无法读取导入文件/);
-  assert.match(app, /任务导入失败/);
-  assert.match(app, /已导入 \$\{imported\.length\} 条任务，但/);
-  assert.match(app, /refreshTasksAfterMutation\('任务已导入，但列表刷新失败'\)/);
+  assert.match(app, /待办导入失败/);
+  assert.match(app, /已导入 \$\{imported\.length\} 条待办，但/);
+  assert.match(app, /refreshTasksAfterMutation\('待办已导入，但列表刷新失败'\)/);
   assert.match(app, /refreshMemosAfterMutation\('备忘录已导入，但列表刷新失败'\)/);
   assert.match(app, /'导入失败，请检查文件后重试', 'data'\)/);
   assert.doesNotMatch(app, /<button(?![^>]*type=)/);
@@ -2158,7 +2158,7 @@ test('备忘录操作栏使用统一工具按钮并提供即时状态反馈', ()
 
 test('备忘录工具栏从保存前开始互斥并在结束后恢复焦点', () => {
   const makeControl = (id, withLabel) => {
-    const label = withLabel ? { textContent: '转为任务' } : null;
+    const label = withLabel ? { textContent: '转为待办' } : null;
     return {
       id,
       attrs: {},
@@ -2201,7 +2201,7 @@ test('备忘录工具栏从保存前开始互斥并在结束后恢复焦点', ()
   assert.strictEqual(run('memoActionBusy'), false);
   assert.ok(Object.values(controls).every((control) => !control.disabled));
   assert.strictEqual(controls['#memo-to-task'].attrs['aria-busy'], 'false');
-  assert.strictEqual(controls['#memo-to-task'].label.textContent, '转为任务');
+  assert.strictEqual(controls['#memo-to-task'].label.textContent, '转为待办');
   assert.strictEqual(controls['#memo-to-task'].focused, true);
 });
 
@@ -2304,7 +2304,7 @@ test('桌宠跟随应用主题并保留自动主题响应', () => {
   assert.doesNotMatch(petCss, /@media \(prefers-color-scheme: dark\)/);
 });
 
-test('备忘录支持防串写自动保存、转任务与统一回收站', () => {
+test('备忘录支持防串写自动保存、转待办与统一回收站', () => {
   assert.match(app, /const id = selectedMemoId;[\s\S]*memoSaveChain = memoSaveChain\.then/);
   assert.match(app, /window\.api\.memos\.emptyTrash\(\)/);
   assert.match(css, /\.memo-list-item\.pinned::before/);
@@ -2506,7 +2506,7 @@ test('备忘录标签以 chip 呈现且可移除，编辑器高度链锁死', ()
   // 窄容器不再把工具条挤到第二行，而是收成图标
   assert.match(css, /@container \(max-width: 700px\)[\s\S]*?\.memo-task-action span \{ display: none; \}/);
   assert.doesNotMatch(css, /@container \(max-width: 700px\)[\s\S]*?\.memo-editor-head \{[^}]*flex-wrap: wrap/);
-  assert.match(html, /id="memo-to-task" aria-label="转为任务"/);
+  assert.match(html, /id="memo-to-task" aria-label="转为待办"/);
 });
 
 test('窄窗口助手面板让位：自动按视口收起，手动优先，跨阈值交还自动', () => {
@@ -2657,7 +2657,7 @@ test('模型流被中断时思考块在轮次收尾处折叠而不是悬浮成�
   `);
   await mainRun(`(async () => {
     await runAiTurn(async () => {
-      updateAiRequestProgress({ requestId: '', reasoningDelta: '模型正在推演任务列表…' });
+      updateAiRequestProgress({ requestId: '', reasoningDelta: '模型正在推演待办列表…' });
       throw new Error('连接中断');
     }, null);
   })()`);
@@ -2666,13 +2666,13 @@ test('模型流被中断时思考块在轮次收尾处折叠而不是悬浮成�
   assert.strictEqual(mainBlock.classList.contains('is-streaming'), false);
   assert.strictEqual(mainBlock.classList.contains('is-done'), true);
   assert.strictEqual(mainBlock.open, false);
-  assert.strictEqual(mainBlock.querySelector('.msg-reasoning-body').textContent, '模型正在推演任务列表…');
+  assert.strictEqual(mainBlock.querySelector('.msg-reasoning-body').textContent, '模型正在推演待办列表…');
 });
 
 /* ---------- MCP 服务设置 ---------- */
 test('MCP 服务设置：开关、状态与配置预览的结构、提示与样式', () => {
   assert.match(app, /<div class="set-row mcp-row">/);
-  assert.match(app, /<div class="sr-d" id="mcp-desc">开启后，本机其他 AI agent 可经 MCP 读写任务、备忘录、日计划与报告/);
+  assert.match(app, /<div class="sr-d" id="mcp-desc">开启后，本机其他 AI agent 可经 MCP 读写待办、备忘录、日计划与报告/);
   assert.match(app, /class="switch \$\{s\.mcpEnabled \? 'on' : ''\}" id="mcp-enabled" role="switch" aria-checked="\$\{!!s\.mcpEnabled\}" aria-label="MCP 服务" aria-describedby="mcp-desc" data-settings-scope="mcp"/);
   assert.match(app, /<div class="sr-d" id="mcp-status" role="status" aria-live="polite">正在读取…<\/div>/);
   ['btn-mcp-refresh', 'btn-mcp-rotate', 'btn-mcp-copy-stdio', 'btn-mcp-copy-http'].forEach((id) => {

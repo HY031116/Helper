@@ -115,10 +115,10 @@ function evaluateTurn(expectation, result, before, after, store) {
     }
   }
 
-  if (expected.noDataMutation && !sameState(before, after)) failures.push('本轮不应修改任务或备忘录');
+  if (expected.noDataMutation && !sameState(before, after)) failures.push('本轮不应修改待办或备忘录');
   if (expected.counts) {
     if (expected.counts.tasks !== undefined && after.tasks.length !== expected.counts.tasks) {
-      failures.push(`任务数期望 ${expected.counts.tasks}，实际 ${after.tasks.length}`);
+      failures.push(`待办数期望 ${expected.counts.tasks}，实际 ${after.tasks.length}`);
     }
     if (expected.counts.memos !== undefined && after.memos.length !== expected.counts.memos) {
       failures.push(`备忘录数期望 ${expected.counts.memos}，实际 ${after.memos.length}`);

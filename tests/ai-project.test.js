@@ -54,21 +54,21 @@ test('Agent 工具注册表：所有能力声明读写与目标元数据', () =>
   assert.throws(() => createToolRegistry({}), /Agent tool handlers missing/);
 });
 
-test('Agent 上下文：大量任务时优先保留明确目标和最近指代', () => {
+test('Agent 上下文：大量待办时优先保留明确目标和最近指代', () => {
   reset();
   let recent;
   for (let index = 0; index < 50; index++) {
-    const task = store.createTask({ title: `上下文任务 ${index + 1}` });
+    const task = store.createTask({ title: `上下文待办 ${index + 1}` });
     if (index === 46) recent = task;
   }
-  const mentioned = store.getAllTasks().find((task) => task.title === '上下文任务 50');
+  const mentioned = store.getAllTasks().find((task) => task.title === '上下文待办 50');
   store.updateAgentState({ lastEntity: { type: 'task', id: recent.id, title: recent.title, ts: Date.now() } });
-  const snapshot = buildWorkspaceSnapshot(store, '把上下文任务 50 改成紧急');
+  const snapshot = buildWorkspaceSnapshot(store, '把上下文待办 50 改成紧急');
   assert.ok(snapshot.taskEntities.some((task) => task.id === mentioned.id));
   assert.strictEqual(snapshot.recentFocus.id, recent.id);
 });
 
-test('每日闭环：旧任务缺少预计耗时时保持兼容并限制非法估时', () => {
+test('每日闭环：旧待办缺少预计耗时时保持兼容并限制非法估时', () => {
   reset();
   const task = store.getAllTasks()[0];
   assert.strictEqual(task.estimatedMinutes, null);
@@ -77,7 +77,7 @@ test('每日闭环：旧任务缺少预计耗时时保持兼容并限制非法�
   assert.strictEqual(store.updateTask(task.id, { estimatedMinutes: '' }).estimatedMinutes, null);
 });
 
-test('工作记录：旧任务保持兼容且记录可以新增、修改和删除', () => {
+test('工作记录：旧待办保持兼容且记录可以新增、修改和删除', () => {
   reset();
   const task = store.getAllTasks()[0];
   assert.deepStrictEqual(task.workLogs, []);
@@ -94,7 +94,7 @@ test('工作记录：旧任务保持兼容且记录可以新增、修改和删�
   assert.deepStrictEqual(store.getTask(task.id).workLogs, []);
 });
 
-test('任务上下文 Agent：预览不写入，确认后可撤销', async () => {
+test('待办上下文 Agent：预览不写入，确认后可撤销', async () => {
   reset();
   store.updateSettings({ aiStage: 'mock' });
   const task = store.createTask({ title: '整理发布说明', pri: 2 });
@@ -113,7 +113,7 @@ test('任务上下文 Agent：预览不写入，确认后可撤销', async () =>
   assert.strictEqual(store.getTask(task.id).pri, 2);
 });
 
-test('任务上下文 Agent：工作记录先预览再写入且不误判普通任务修改', async () => {
+test('待办上下文 Agent：工作记录先预览再写入且不误判普通待办修改', async () => {
   reset();
   store.updateSettings({ aiStage: 'mock' });
   const task = store.createTask({ title: '完善报告闭环', due: null });
@@ -147,7 +147,7 @@ test('任务上下文 Agent：工作记录先预览再写入且不误判普通�
   assert.deepStrictEqual(store.getTask(task.id).workLogs, []);
 });
 
-test('任务上下文 Agent：安排今天使用明确 taskId 且预览冲突时拒绝覆盖', async (context) => {
+test('待办上下文 Agent：安排今天使用明确 taskId 且预览冲突时拒绝覆盖', async (context) => {
   useMorning(context);
   reset();
   store.updateSettings({ aiStage: 'mock' });
@@ -159,20 +159,20 @@ test('任务上下文 Agent：安排今天使用明确 taskId 且预览冲突时
   assert.strictEqual(preview.action.params.due, '2026-08-21 18:00');
   assert.strictEqual(store.getTask(task.id).due, null);
 
-  store.updateTask(task.id, { desc: '从任务详情页补充的内容' });
+  store.updateTask(task.id, { desc: '从待办详情页补充的内容' });
   const applied = ai.applyTaskAction(preview.action);
   assert.strictEqual(applied.ok, false);
   assert.strictEqual(applied.type, 'conflict');
   assert.strictEqual(store.getTask(task.id).due, null);
 });
 
-test('任务上下文 Agent：拆分已下线，任务内不再接受拆分类指令', async () => {
+test('待办上下文 Agent：拆分已下线，待办内不再接受拆分类指令', async () => {
   reset();
   store.updateSettings({ aiStage: 'mock' });
   const task = store.createTask({ title: '准备上线方案' });
   const preview = await ai.previewTaskAction(task.id, '拆成三步');
   assert.strictEqual(preview.ok, false);
-  assert.match(preview.message, /不能在任务内执行这类操作/);
+  assert.match(preview.message, /不能在待办内执行这类操作/);
   assert.deepStrictEqual(store.getTask(task.id).children, []);
 });
 
@@ -192,21 +192,21 @@ test('真实模型：复合破坏性请求不进入工具循环，回组合确�
         confidence: 'high',
         actions: [
           { intent: 'create', title: '准备发布' },
-          { intent: 'delete', target: '旧任务' }
+          { intent: 'delete', target: '旧待办' }
         ]
       }) } }] })
     };
   };
   try {
-    store.createTask({ title: '旧任务', status: 'todo' });
-    const result = await ai.handleAuto('新建一项准备发布，然后删除旧任务');
+    store.createTask({ title: '旧待办', status: 'todo' });
+    const result = await ai.handleAuto('新建一项准备发布，然后删除旧待办');
     // 工具未启用：模型只能返回组合意图 JSON，不能真执行创建
     assert.strictEqual(bodies[0].tools, undefined);
     // delete 不允许进组合计划 → 澄清，且没有执行任何操作
     assert.strictEqual(result.type, 'clarify');
     assert.strictEqual(result.intent, 'plan');
     assert.strictEqual(store.getAllTasks().filter((task) => task.title === '准备发布').length, 0);
-    assert.ok(store.getAllTasks().some((task) => task.title === '旧任务'));
+    assert.ok(store.getAllTasks().some((task) => task.title === '旧待办'));
   } finally {
     global.fetch = originalFetch;
     store.updateSettings({ aiStage: 'mock' });
@@ -301,7 +301,7 @@ test('真实模型：安全组合不强制组合管线，模型仍可自主多�
   try {
     const tasksBefore = store.getAllTasks().length;
     const memosBefore = store.getAllMemos().length;
-    const result = await ai.handleAuto('记下客户喜欢A方案，再建个周五确认的任务');
+    const result = await ai.handleAuto('记下客户喜欢A方案，再建个周五确认的待办');
     // 没有破坏性子句：工具保持启用，模型返回的组合走一次确认
     assert.ok(Array.isArray(bodies[0].tools) && bodies[0].tools.length === 11);
     assert.strictEqual(result.intent, 'plan');
@@ -315,7 +315,7 @@ test('真实模型：安全组合不强制组合管线，模型仍可自主多�
   }
 });
 
-test('任务上下文 Agent：组合步骤一次预览、原子执行并可整组撤销', async () => {
+test('待办上下文 Agent：组合步骤一次预览、原子执行并可整组撤销', async () => {
   reset();
   store.updateSettings({
     aiStage: 'llm', aiProvider: 'custom', aiBaseUrl: 'https://example.invalid/v1', aiApiKey: 'test-key', aiModel: 'test-model'
@@ -327,20 +327,20 @@ test('任务上下文 Agent：组合步骤一次预览、原子执行并可整�
       schemaVersion: 1,
       confidence: 'high',
       actions: [
-        { intent: 'update', target: '组合预览任务', days: 2 },
-        { intent: 'update', target: '组合预览任务', status: 'doing' }
+        { intent: 'update', target: '组合预览待办', days: 2 },
+        { intent: 'update', target: '组合预览待办', status: 'doing' }
       ]
     }) } }] })
   });
   try {
-    const task = store.createTask({ title: '组合预览任务', status: 'todo', due: '2026-08-27 18:00' });
+    const task = store.createTask({ title: '组合预览待办', status: 'todo', due: '2026-08-27 18:00' });
     const preview = await ai.previewTaskAction(task.id, '顺延两天然后开始做');
     assert.strictEqual(preview.ok, true);
     assert.strictEqual(preview.multi, true);
     assert.deepStrictEqual(preview.steps.map((step) => step.intent), ['update', 'update']);
     assert.match(preview.summary, /连续执行 2 步/);
     assert.strictEqual(Array.isArray(preview.action.actions) && preview.action.actions.length, 2);
-    // 每一步都锁定到当前任务
+    // 每一步都锁定到当前待办
     assert.strictEqual(preview.action.actions.every((step) => step.params.taskId === task.id), true);
     // 预览阶段不写入任何数据
     assert.strictEqual(store.getTask(task.id).status, 'todo');
@@ -359,15 +359,15 @@ test('任务上下文 Agent：组合步骤一次预览、原子执行并可整�
   }
 });
 
-test('任务上下文 Agent：组合步骤拒绝危险项、外部目标与过期指纹', async () => {
+test('待办上下文 Agent：组合步骤拒绝危险项、外部目标与过期指纹', async () => {
   reset();
   store.updateSettings({
     aiStage: 'llm', aiProvider: 'custom', aiBaseUrl: 'https://example.invalid/v1', aiApiKey: 'test-key', aiModel: 'test-model'
   });
   const originalFetch = global.fetch;
   let actions = [
-    { intent: 'update', target: '守卫任务', pri: 4 },
-    { intent: 'delete', target: '守卫任务' }
+    { intent: 'update', target: '守卫待办', pri: 4 },
+    { intent: 'delete', target: '守卫待办' }
   ];
   global.fetch = async () => ({
     ok: true,
@@ -376,8 +376,8 @@ test('任务上下文 Agent：组合步骤拒绝危险项、外部目标与过�
     }) } }] })
   });
   try {
-    const task = store.createTask({ title: '守卫任务', status: 'todo' });
-    const other = store.createTask({ title: '另一项任务', status: 'todo' });
+    const task = store.createTask({ title: '守卫待办', status: 'todo' });
+    const other = store.createTask({ title: '另一项待办', status: 'todo' });
 
     // delete 不允许进入组合步骤
     const dangerous = await ai.previewTaskAction(task.id, '改紧急然后删掉');
@@ -385,20 +385,20 @@ test('任务上下文 Agent：组合步骤拒绝危险项、外部目标与过�
     assert.match(dangerous.message, /不支持/);
     assert.strictEqual(store.getTask(task.id).status, 'todo');
 
-    // 涉及其他任务时拒绝，交回全局处理
+    // 涉及其他待办时拒绝，交回全局处理
     actions = [
-      { intent: 'update', target: '另一项任务', pri: 3 },
-      { intent: 'update', target: '守卫任务', status: 'doing' }
+      { intent: 'update', target: '另一项待办', pri: 3 },
+      { intent: 'update', target: '守卫待办', status: 'doing' }
     ];
-    const foreign = await ai.previewTaskAction(task.id, '把另一项任务改成中优先级，然后开始当前任务');
+    const foreign = await ai.previewTaskAction(task.id, '把另一项待办改成中优先级，然后开始当前待办');
     assert.strictEqual(foreign.ok, false);
     assert.match(foreign.message, /拆开执行/);
     assert.strictEqual(store.getTask(other.id).pri, 2);
 
-    // 预览后任务发生变化：整组拒绝执行
+    // 预览后待办发生变化：整组拒绝执行
     actions = [
-      { intent: 'update', target: '守卫任务', pri: 4 },
-      { intent: 'update', target: '守卫任务', status: 'doing' }
+      { intent: 'update', target: '守卫待办', pri: 4 },
+      { intent: 'update', target: '守卫待办', status: 'doing' }
     ];
     const preview = await ai.previewTaskAction(task.id, '设为紧急然后开始');
     assert.strictEqual(preview.ok, true);
@@ -414,7 +414,7 @@ test('任务上下文 Agent：组合步骤拒绝危险项、外部目标与过�
   }
 });
 
-test('任务上下文 Agent：连续补充时间沿用上一轮日期但只生成新预览', async (context) => {
+test('待办上下文 Agent：连续补充时间沿用上一轮日期但只生成新预览', async (context) => {
   useMorning(context);
   reset();
   store.updateSettings({ aiStage: 'mock' });
@@ -511,7 +511,7 @@ test('工作时间：周末速记与排到今天也使用配置的结束时间',
   context.mock.timers.enable({ apis: ['Date'], now: new Date('2026-08-22T10:00:00') });
   reset();
   store.updateSettings({ workHours: { start: '09:00', end: '17:30', days: [1, 2, 3, 4, 5] } });
-  const quick = ai.handle('今日任务 核对召唤物流派搭配');
+  const quick = ai.handle('今日待办 核对召唤物流派搭配');
   assert.strictEqual(quick.intent, 'create');
   assert.ok(quick.task.due && quick.task.due.endsWith('17:30'), `due=${quick.task.due}`);
   const anchor = store.createTask({ title: '整理构筑表' });
@@ -550,9 +550,9 @@ test('查询：今天我要做什么', () => {
   assert.ok(r.message.includes('共'));
 });
 
-test('查询：列一下我的任务', () => {
+test('查询：列一下我的待办', () => {
   reset();
-  const r = ai.handle('列一下我的任务');
+  const r = ai.handle('列一下我的待办');
   assert.strictEqual(r.intent, 'query');
 });
 
@@ -569,15 +569,15 @@ test('完成：完成 交周报', () => {
   assert.ok(t.completedAt, '完成时应记录 completedAt');
 });
 
-test('完成：不存在的任务 → 报错不误操作', () => {
+test('完成：不存在的待办 → 报错不误操作', () => {
   reset();
-  const r = ai.handle('完成 不存在的任务xyz');
+  const r = ai.handle('完成 不存在的待办xyz');
   assert.strictEqual(r.type, 'error');
 });
 
 test('完成：多候选 → 追问不默认选择', () => {
   reset();
-  // 创建两个相似任务
+  // 创建两个相似待办
   store.createTask({ title: '写方案A' });
   store.createTask({ title: '写方案B' });
   const r = ai.handle('完成 写方案');
@@ -622,7 +622,7 @@ test('归档：归档 写季度方案 → update(status=archived)', () => {
 });
 
 /* ============ 7. 拆分已下线 ============ */
-test('拆分：拆分类语句不再写入子任务', () => {
+test('拆分：拆分类语句不再写入子待办', () => {
   reset();
   const existing = store.getAllTasks().find((item) => item.title === '写季度方案');
   const originalChildren = JSON.parse(JSON.stringify(existing.children));
@@ -650,7 +650,7 @@ test('小结：今天完成了什么', () => {
 });
 
 /* ============ 10. 兜底场景 ============ */
-test('兜底：非任务内容 → 通用对话，不执行任何操作', () => {
+test('兜底：非待办内容 → 通用对话，不执行任何操作', () => {
   reset();
   const before = store.getAllTasks().length;
   const r = ai.handle('今天天气怎么样');
@@ -664,11 +664,11 @@ test('兜底：空输入 → 提示', () => {
   assert.strictEqual(r.intent, 'unknown');
 });
 
-test('缺少任务内容时追问并在下一轮补全', () => {
+test('缺少待办内容时追问并在下一轮补全', () => {
   reset();
-  const ask = ai.handle('创建 一个任务');
+  const ask = ai.handle('创建 一个待办');
   assert.strictEqual(ask.type, 'clarify');
-  assert.strictEqual(store.getAllTasks().length, 8, '补全前不得创建空任务');
+  assert.strictEqual(store.getAllTasks().length, 8, '补全前不得创建空待办');
   const r = ai.handle('明天下午3点 交材料 #工作');
   assert.strictEqual(r.type, 'create');
   assert.strictEqual(r.task.title, '交材料');
@@ -710,7 +710,7 @@ test('撤销：开始与完成会恢复真实字段', () => {
   assert.strictEqual(store.getTask(task.id).status, 'todo');
 });
 
-test('撤销：完成重复任务会移除本次自动生成的下一次任务', () => {
+test('撤销：完成重复待办会移除本次自动生成的下一次待办', () => {
   reset();
   const task = store.createTask({ title: '每日同步撤销', repeat: 'daily', due: '2026-08-18 09:00' });
   const completed = ai.handle('完成 每日同步撤销');
@@ -725,7 +725,7 @@ test('撤销：完成重复任务会移除本次自动生成的下一次任务',
   assert.strictEqual(store.getTask(successorId), null);
 });
 
-test('撤销：后续任务已修改时拒绝部分回滚', () => {
+test('撤销：后续待办已修改时拒绝部分回滚', () => {
   reset();
   const task = store.createTask({ title: '每日检查撤销冲突', repeat: 'daily', due: '2026-08-18 09:00' });
   const completed = ai.handle('完成 每日检查撤销冲突');
@@ -735,11 +735,11 @@ test('撤销：后续任务已修改时拒绝部分回滚', () => {
   const undone = ai.undoAction(completed.undo);
   assert.strictEqual(undone.ok, false);
   assert.strictEqual(undone.reason, 'conflict');
-  assert.strictEqual(store.getTask(task.id).status, 'done', '冲突时原任务也不能被部分还原');
+  assert.strictEqual(store.getTask(task.id).status, 'done', '冲突时原待办也不能被部分还原');
   assert.ok(store.getTask(successorId));
 });
 
-test('撤销：完成旧版重复任务只还原补写关联，不删除既有任务', () => {
+test('撤销：完成旧版重复待办只还原补写关联，不删除既有待办', () => {
   reset();
   const task = store.createTask({ title: '兼容周报撤销', repeat: 'weekly', due: '2026-08-18 18:00' });
   const successor = store.createTask({ title: '兼容周报撤销', repeat: 'weekly', due: '2026-08-25 18:00' });
@@ -752,28 +752,28 @@ test('撤销：完成旧版重复任务只还原补写关联，不删除既有�
   assert.strictEqual(undone.ok, true);
   assert.strictEqual(store.getTask(task.id).repeatNextId, null);
   assert.strictEqual(store.getTask(successor.id).repeatSourceId, null);
-  assert.ok(store.getTask(successor.id), '既有的下一次任务必须保留');
+  assert.ok(store.getTask(successor.id), '既有的下一次待办必须保留');
 });
 
-/* ============ 12. 子任务完成进度 ============ */
-test('子任务：完成父任务时逐步推进', () => {
+/* ============ 12. 子待办完成进度 ============ */
+test('子待办：完成父待办时逐步推进', () => {
   reset();
-  const t = store.createTask({ title: '多步任务', children: [{ title: '步骤1', done: false }, { title: '步骤2', done: false }] });
-  const r1 = ai.handle('完成 多步任务');
+  const t = store.createTask({ title: '多步待办', children: [{ title: '步骤1', done: false }, { title: '步骤2', done: false }] });
+  const r1 = ai.handle('完成 多步待办');
   assert.strictEqual(r1.type, 'complete');
   const t1 = store.getTask(t.id);
   assert.strictEqual(t1.children.filter((c) => c.done).length, 1);
-  assert.strictEqual(t1.status, 'todo', '未全部完成时父任务不应完成');
-  const r2 = ai.handle('完成 多步任务');
+  assert.strictEqual(t1.status, 'todo', '未全部完成时父待办不应完成');
+  const r2 = ai.handle('完成 多步待办');
   const t2 = store.getTask(t.id);
   assert.strictEqual(t2.children.filter((c) => c.done).length, 2);
-  assert.strictEqual(t2.status, 'done', '全部子任务完成时父任务完成');
+  assert.strictEqual(t2.status, 'done', '全部子待办完成时父待办完成');
 });
 
 /* ============ 13. 统计口径 ============ */
 test('统计：completedAt 记录真实完成时间', () => {
   reset();
-  const t = store.createTask({ title: '统计测试任务' });
+  const t = store.createTask({ title: '统计测试待办' });
   store.updateTask(t.id, { status: 'done' });
   const done = store.getTask(t.id);
   assert.ok(done.completedAt);
@@ -782,11 +782,11 @@ test('统计：completedAt 记录真实完成时间', () => {
 });
 
 /* ============ 14. 数据层 ============ */
-test('数据层：导入任务', () => {
+test('数据层：导入待办', () => {
   reset();
   const imported = store.importTasks([
-    { title: '导入任务1', pri: 3 },
-    { title: '导入任务2', due: '2026-12-31 18:00' }
+    { title: '导入待办1', pri: 3 },
+    { title: '导入待办2', due: '2026-12-31 18:00' }
   ]);
   assert.strictEqual(imported.length, 2);
   assert.strictEqual(store.getAllTasks().length, 10); // 8 种子 + 2 导入
@@ -818,9 +818,9 @@ test('基线：100 条典型语句识别准确率 ≥ 85%', () => {
     '周五 交总结', '3月5日 交年报', '安排 出差报销', '创建 健身计划',
     '明天早上9点 晨会', '今晚8点 看直播', '下午4点 交材料', '明天下午 面试',
     // 查询（12 条）
-    '今天我要做什么', '列一下我的任务', '我的任务', '有什么待办', '最近一周的任务',
-    '查一下 交周报', '看看今天', '有哪些任务', '待办列表', '今天有什么',
-    '本周任务', '所有任务',
+    '今天我要做什么', '列一下我的待办', '我的待办', '有什么待办', '最近一周的待办',
+    '查一下 交周报', '看看今天', '有哪些待办', '待办列表', '今天有什么',
+    '本周待办', '所有待办',
     // 完成（12 条）
     '完成 交周报', '搞定 写方案', '做完了 回复邮件', '办完了 整理报销',
     '勾掉 团队周会', '完成 学习TypeScript', '搞定 更新OKR', '做完了 预约体检',
@@ -837,7 +837,7 @@ test('基线：100 条典型语句识别准确率 ≥ 85%', () => {
     '今天干了啥', '昨天干了啥', '生成今日日报', '生成本周周报', '看看工作记录', '今天的工作记录',
     // 建议（8 条，并入 query）
     '怎么安排今天的优先级', '先做什么', '建议一下', '优先级排序',
-    '今天先做什么', '怎么安排', '安排一下', '排序一下任务',
+    '今天先做什么', '怎么安排', '安排一下', '排序一下待办',
     // 小结（8 条）
     '今天完成了什么', '今日小结', '总结一下', '复盘今天',
     '今天做了什么', '小结一下', '完成了什么', '今日复盘',
@@ -854,9 +854,9 @@ test('基线：100 条典型语句识别准确率 ≥ 85%', () => {
     '后天 交季度报告': 'create', '周一下午2点 团队评审': 'create', '今天 完成周报': 'create', '明天 开会': 'create',
     '周五 交总结': 'create', '3月5日 交年报': 'create', '安排 出差报销': 'create', '创建 健身计划': 'create',
     '明天早上9点 晨会': 'create', '今晚8点 看直播': 'create', '下午4点 交材料': 'create', '明天下午 面试': 'create',
-    '今天我要做什么': 'query', '列一下我的任务': 'query', '我的任务': 'query', '有什么待办': 'query', '最近一周的任务': 'query',
-    '查一下 交周报': 'query', '看看今天': 'query', '有哪些任务': 'query', '待办列表': 'query', '今天有什么': 'query',
-    '本周任务': 'query', '所有任务': 'query',
+    '今天我要做什么': 'query', '列一下我的待办': 'query', '我的待办': 'query', '有什么待办': 'query', '最近一周的待办': 'query',
+    '查一下 交周报': 'query', '看看今天': 'query', '有哪些待办': 'query', '待办列表': 'query', '今天有什么': 'query',
+    '本周待办': 'query', '所有待办': 'query',
     '完成 交周报': 'complete', '搞定 写方案': 'complete', '做完了 回复邮件': 'complete', '办完了 整理报销': 'complete',
     '勾掉 团队周会': 'complete', '完成 学习TypeScript': 'complete', '搞定 更新OKR': 'complete', '做完了 预约体检': 'complete',
     '完成 写季度方案': 'complete', '搞定 交周报': 'complete', '完成 回复客户邮件': 'complete', '做完了 整理报销单据': 'complete',
@@ -868,7 +868,7 @@ test('基线：100 条典型语句识别准确率 ≥ 85%', () => {
     '今天干了啥': 'record_query', '昨天干了啥': 'record_query', '生成今日日报': 'record_query', '生成本周周报': 'record_query',
     '看看工作记录': 'record_query', '今天的工作记录': 'record_query',
     '怎么安排今天的优先级': 'query', '先做什么': 'query', '建议一下': 'query', '优先级排序': 'query',
-    '今天先做什么': 'query', '怎么安排': 'query', '安排一下': 'query', '排序一下任务': 'query',
+    '今天先做什么': 'query', '怎么安排': 'query', '安排一下': 'query', '排序一下待办': 'query',
     '今天完成了什么': 'summary', '今日小结': 'summary', '总结一下': 'summary', '复盘今天': 'summary',
     '今天做了什么': 'summary', '小结一下': 'summary', '完成了什么': 'summary', '今日复盘': 'summary',
     '今天天气怎么样': 'chat', '你好': 'greeting', '帮我写首诗': 'chat', '什么是量子力学': 'chat',
@@ -884,19 +884,19 @@ test('基线：100 条典型语句识别准确率 ≥ 85%', () => {
   assert.ok(rate >= 0.85, `意图识别准确率 ${(rate * 100).toFixed(1)}% < 85% 基线（${correct}/${corpus.length}）`);
 });
 
-/* ============ 16. 重复任务 ============ */
-test('重复任务：完成时自动生成下一次', () => {
+/* ============ 16. 重复待办 ============ */
+test('重复待办：完成时自动生成下一次', () => {
   reset();
   const t = store.createTask({ title: '每日晨会', repeat: 'daily', due: '2026-08-18 09:00' });
   const res = store.completeTask(t.id);
   assert.strictEqual(res.task.status, 'done');
-  assert.ok(res.next, '应生成下一次任务');
+  assert.ok(res.next, '应生成下一次待办');
   assert.strictEqual(res.next.title, '每日晨会');
   assert.strictEqual(res.next.repeat, 'daily');
-  assert.strictEqual(res.next.due, '2026-08-19 09:00', '每日任务应顺延一天');
+  assert.strictEqual(res.next.due, '2026-08-19 09:00', '每日待办应顺延一天');
 });
 
-test('重复任务：每周任务顺延 7 天', () => {
+test('重复待办：每周待办顺延 7 天', () => {
   reset();
   const t = store.createTask({ title: '周报', repeat: 'weekly', due: '2026-08-18 18:00' });
   const res = store.completeTask(t.id);
@@ -908,18 +908,18 @@ test('数据层：组合新增校验失败时不会写入任何内容', () => {
   resetMemos();
   const taskCount = store.getAllTasks().length;
   assert.throws(() => store.createAdditions({
-    tasks: [{ title: '不应留下的任务' }],
+    tasks: [{ title: '不应留下的待办' }],
     memos: [{ title: '', content: '' }]
   }), /备忘录内容不能为空/);
   assert.strictEqual(store.getAllTasks().length, taskCount);
   assert.strictEqual(store.getAllMemos().length, 0);
 });
 
-test('助手撤销：单独创建任务和备忘录都可安全移除', () => {
+test('助手撤销：单独创建待办和备忘录都可安全移除', () => {
   store.clearAllTasks();
   resetMemos();
 
-  const createdTask = ai.handle('今天 新建可撤销任务');
+  const createdTask = ai.handle('今天 新建可撤销待办');
   assert.strictEqual(createdTask.type, 'create');
   assert.strictEqual(createdTask.undoable, true);
   assert.strictEqual(ai.undoAction(createdTask.undo).ok, true);
@@ -952,7 +952,7 @@ test('数据层：一轮聊天记录原子写入，失败时不留下半轮内�
   }
 });
 
-test('重复任务：重新打开或重复完成不会复制下一次任务', () => {
+test('重复待办：重新打开或重复完成不会复制下一次待办', () => {
   reset();
   const task = store.createTask({ title: '每日站会', repeat: 'daily', due: '2026-08-18 09:00' });
   const first = store.completeTask(task.id);
@@ -968,16 +968,16 @@ test('重复任务：重新打开或重复完成不会复制下一次任务', ()
   assert.strictEqual(store.getTask(task.id).repeatNextId, first.next.id);
 });
 
-test('重复任务：升级前生成的下一次任务会被复用并补齐链路', () => {
+test('重复待办：升级前生成的下一次待办会被复用并补齐链路', () => {
   reset();
   const source = store.createTask({
-    title: '旧版每日任务',
+    title: '旧版每日待办',
     repeat: 'daily',
     due: '2026-08-18 09:00',
     status: 'done'
   });
   const legacyNext = store.createTask({
-    title: '旧版每日任务',
+    title: '旧版每日待办',
     repeat: 'daily',
     due: '2026-08-19 09:00'
   });
@@ -1030,18 +1030,18 @@ test('保存并完成：新建和编辑均保留完整完成语义', () => {
   assert.ok(updated.task.completedAt);
 });
 
-test('重复任务：无截止时间不生成', () => {
+test('重复待办：无截止时间不生成', () => {
   reset();
   const t = store.createTask({ title: '无截止重复', repeat: 'daily', due: null });
   const res = store.completeTask(t.id);
   assert.strictEqual(res.next, null);
 });
 
-/* ============ 17. 子任务 ============ */
-test('子任务：对象化带 id，可单独勾选', () => {
+/* ============ 17. 子待办 ============ */
+test('子待办：对象化带 id，可单独勾选', () => {
   reset();
-  const t = store.createTask({ title: '带子任务', children: ['步骤1', '步骤2'] });
-  assert.ok(t.children[0].id, '子任务应有 id');
+  const t = store.createTask({ title: '带子待办', children: ['步骤1', '步骤2'] });
+  assert.ok(t.children[0].id, '子待办应有 id');
   assert.strictEqual(t.children[0].title, '步骤1');
   assert.strictEqual(t.children[0].done, false);
   // 勾选第一个
@@ -1073,7 +1073,7 @@ test('批量：batchUpdate 批量完成', () => {
   assert.strictEqual(store.getTask(b.id).status, 'done');
 });
 
-test('批量完成：重复任务生成下一次并跳过已完成与归档任务', () => {
+test('批量完成：重复待办生成下一次并跳过已完成与归档待办', () => {
   reset();
   const recurring = store.createTask({ title: '每日复盘', repeat: 'daily', due: '2026-08-18 20:00' });
   const done = store.createTask({ title: '已经完成' });
@@ -1107,17 +1107,17 @@ test('回收站：删除后可查询并恢复', () => {
   const deleted = store.getDeletedTasks();
   assert.strictEqual(deleted.length, 1);
   assert.strictEqual(deleted[0].title, '回收站测试');
-  assert.ok(Number.isFinite(deleted[0].deletedAt), '删除任务时应记录删除时间');
+  assert.ok(Number.isFinite(deleted[0].deletedAt), '删除待办时应记录删除时间');
   const restored = store.restoreTask(t.id);
   assert.strictEqual(restored.title, '回收站测试');
-  assert.strictEqual(restored.deletedAt, undefined, '恢复任务后应清除删除时间');
+  assert.strictEqual(restored.deletedAt, undefined, '恢复待办后应清除删除时间');
   assert.strictEqual(store.getDeletedTasks().length, 0);
 });
 
-test('回收站：只能永久删除已进入回收站的任务', () => {
+test('回收站：只能永久删除已进入回收站的待办', () => {
   reset();
-  const active = store.createTask({ title: '仍在使用的任务' });
-  assert.throws(() => store.purgeTask(active.id), /回收站中没有这条任务/);
+  const active = store.createTask({ title: '仍在使用的待办' });
+  assert.throws(() => store.purgeTask(active.id), /回收站中没有这条待办/);
   store.deleteTask(active.id);
   assert.deepStrictEqual(store.purgeTask(active.id), { ok: true, id: active.id });
   assert.strictEqual(store.getDeletedTasks().some((item) => item.id === active.id), false);
@@ -1139,14 +1139,14 @@ test('顺延：postponeTask 推迟到明天', () => {
   assert.strictEqual(updated.due, '2026-08-19 10:00');
 });
 
-/* ============ 22. AI 完成重复任务 ============ */
-test('AI：完成重复任务自动生成下一次', () => {
+/* ============ 22. AI 完成重复待办 ============ */
+test('AI：完成重复待办自动生成下一次', () => {
   reset();
-  const t = store.createTask({ title: 'AI重复任务', repeat: 'weekly', due: '2026-08-18 15:00' });
-  const r = ai.handle('完成 AI重复任务');
+  const t = store.createTask({ title: 'AI重复待办', repeat: 'weekly', due: '2026-08-18 15:00' });
+  const r = ai.handle('完成 AI重复待办');
   assert.strictEqual(r.type, 'complete');
-  const next = store.getAllTasks().find((x) => x.title === 'AI重复任务' && x.status !== 'done');
-  assert.ok(next, '应生成下一次任务');
+  const next = store.getAllTasks().find((x) => x.title === 'AI重复待办' && x.status !== 'done');
+  assert.ok(next, '应生成下一次待办');
   assert.strictEqual(next.due, '2026-08-25 15:00');
 });
 
@@ -1178,7 +1178,7 @@ test('扩充：明天要交周报吗 → 不误判 create', () => {
   assert.notStrictEqual(r.intent, 'create');
 });
 
-test('歧义选择：按任务 ID 继续原操作，不重新猜测任务名', () => {
+test('歧义选择：按待办 ID 继续原操作，不重新猜测待办名', () => {
   reset();
   const first = store.createTask({ title: '产品方案 A', pri: 2 });
   const second = store.createTask({ title: '产品方案 B', pri: 2 });
@@ -1204,13 +1204,13 @@ test('歧义选择：按任务 ID 继续原操作，不重新猜测任务名', (
 
 test('歧义选择：拒绝不支持的意图', () => {
   reset();
-  const task = store.createTask({ title: '保留任务' });
-  const result = ai.resolve('batch', { text: '清除所有任务' }, task.id);
+  const task = store.createTask({ title: '保留待办' });
+  const result = ai.resolve('batch', { text: '清除所有待办' }, task.id);
   assert.strictEqual(result.type, 'error');
   assert.ok(store.getTask(task.id));
 });
 
-test('歧义选择：可按任务 ID 从回收站恢复指定任务', () => {
+test('歧义选择：可按待办 ID 从回收站恢复指定待办', () => {
   reset();
   const first = store.createTask({ title: '恢复候选 A' });
   const second = store.createTask({ title: '恢复候选 B' });
@@ -1229,31 +1229,31 @@ test('歧义选择：可按任务 ID 从回收站恢复指定任务', () => {
 });
 
 /* ============ 24. 查询筛选 ============ */
-test('筛选：我有哪些紧急任务 → pri=4', () => {
+test('筛选：我有哪些紧急待办 → pri=4', () => {
   reset();
-  store.createTask({ title: '紧急任务A', pri: 4 });
-  store.createTask({ title: '普通任务B', pri: 2 });
-  const r = ai.handle('我有哪些紧急任务');
+  store.createTask({ title: '紧急待办A', pri: 4 });
+  store.createTask({ title: '普通待办B', pri: 2 });
+  const r = ai.handle('我有哪些紧急待办');
   assert.strictEqual(r.intent, 'query');
-  assert.ok(r.message.includes('紧急任务A'));
-  assert.ok(!r.message.includes('普通任务B'));
+  assert.ok(r.message.includes('紧急待办A'));
+  assert.ok(!r.message.includes('普通待办B'));
 });
 
-test('筛选：#工作 的任务 → 按标签过滤', () => {
+test('筛选：#工作 的待办 → 按标签过滤', () => {
   reset();
   store.createTask({ title: '工作项', tags: ['工作'] });
   store.createTask({ title: '生活项', tags: ['生活'] });
-  const r = ai.handle('#工作 的任务');
+  const r = ai.handle('#工作 的待办');
   assert.strictEqual(r.intent, 'query');
   assert.ok(r.message.includes('工作项'));
   assert.ok(!r.message.includes('生活项'));
 });
 
-test('筛选：进行中的任务 → status=doing', () => {
+test('筛选：进行中的待办 → status=doing', () => {
   reset();
   store.createTask({ title: '进行中的A', status: 'doing' });
   store.createTask({ title: '待办的B', status: 'todo' });
-  const r = ai.handle('进行中的任务有哪些');
+  const r = ai.handle('进行中的待办有哪些');
   assert.strictEqual(r.intent, 'query');
   assert.ok(r.message.includes('进行中的A'));
   assert.ok(!r.message.includes('待办的B'));
@@ -1262,7 +1262,7 @@ test('筛选：进行中的任务 → status=doing', () => {
 /* ============ 25. 统计问答（并入 query） ============ */
 test('统计：今天完成了多少 → query', () => {
   reset();
-  const t = store.createTask({ title: '统计任务' });
+  const t = store.createTask({ title: '统计待办' });
   store.updateTask(t.id, { status: 'done' });
   const r = ai.handle('今天完成了多少');
   assert.strictEqual(r.intent, 'query');
@@ -1279,13 +1279,13 @@ test('统计：完成率 → query', () => {
 });
 
 /* ============ 26. 多轮上下文 ============ */
-test('多轮：指代「那个任务」', () => {
+test('多轮：指代「那个待办」', () => {
   reset();
-  store.createTask({ title: '上下文任务' });
-  ai.handle('开始 上下文任务');
-  const r = ai.handle('那个任务完成了吗');
+  store.createTask({ title: '上下文待办' });
+  ai.handle('开始 上下文待办');
+  const r = ai.handle('那个待办完成了吗');
   assert.strictEqual(r.intent, 'query');
-  assert.ok(r.message.includes('上下文任务'));
+  assert.ok(r.message.includes('上下文待办'));
 });
 
 /* ============ 27. 问候 ============ */
@@ -1340,18 +1340,18 @@ test('闲聊：未命中知识库 → 引导配置', () => {
   assert.ok(r.message.length > 0);
 });
 
-test('闲聊：不执行任何任务操作', () => {
+test('闲聊：不执行任何待办操作', () => {
   reset();
   const before = store.getAllTasks().length;
   ai.handle('推荐一部好看的电影');
-  assert.strictEqual(store.getAllTasks().length, before, '闲聊不应创建任务');
+  assert.strictEqual(store.getAllTasks().length, before, '闲聊不应创建待办');
 });
 
 /* ============ 29. 批量操作 ============ */
-test('批量：清除所有任务', () => {
+test('批量：清除所有待办', () => {
   reset();
   const before = store.getAllTasks().length;
-  const ask = ai.handle('清除所有任务');
+  const ask = ai.handle('清除所有待办');
   assert.strictEqual(ask.intent, 'batch');
   assert.strictEqual(ask.type, 'confirm');
   assert.strictEqual(store.getAllTasks().length, before);
@@ -1365,49 +1365,49 @@ test('批量：全部完成', () => {
   reset();
   const originalPending = store.getAllTasks().filter((t) => t.status !== 'done' && t.status !== 'archived');
   const recurring = originalPending.find((t) => t.repeat && t.due);
-  const ask = ai.handle('全部任务都完成');
+  const ask = ai.handle('全部待办都完成');
   assert.strictEqual(ask.intent, 'batch');
   assert.strictEqual(ask.type, 'confirm');
   const r = ai.handle('确认执行');
   assert.strictEqual(r.type, 'batch');
   originalPending.forEach((task) => {
-    assert.strictEqual(store.getTask(task.id).status, 'done', `原任务「${task.title}」应已完成`);
+    assert.strictEqual(store.getTask(task.id).status, 'done', `原待办「${task.title}」应已完成`);
   });
   if (recurring) {
     const generated = store.getAllTasks().find((t) => t.id !== recurring.id && t.title === recurring.title && t.status === 'todo');
-    assert.ok(generated, '重复任务应生成下一次待办');
-    assert.ok(r.message.includes('下次任务'));
+    assert.ok(generated, '重复待办应生成下一次待办');
+    assert.ok(r.message.includes('下次待办'));
   }
 });
 
-test('批量：按优先级删除紧急任务', () => {
+test('批量：按优先级删除紧急待办', () => {
   reset();
   store.createTask({ title: '紧急A', pri: 4 });
   store.createTask({ title: '普通B', pri: 2 });
-  const ask = ai.handle('把紧急任务都删掉');
+  const ask = ai.handle('把紧急待办都删掉');
   assert.strictEqual(ask.intent, 'batch');
   assert.strictEqual(ask.type, 'confirm');
   const r = ai.handle('确认执行');
   assert.strictEqual(r.type, 'batch');
   const urgent = store.getAllTasks().filter((t) => t.pri === 4);
-  assert.strictEqual(urgent.length, 0, '紧急任务应被删除');
-  assert.ok(store.getAllTasks().some((t) => t.title === '普通B'), '普通任务应保留');
+  assert.strictEqual(urgent.length, 0, '紧急待办应被删除');
+  assert.ok(store.getAllTasks().some((t) => t.title === '普通B'), '普通待办应保留');
 });
 
 test('批量：按标签删除', () => {
   reset();
   store.createTask({ title: '工作项', tags: ['工作'] });
   store.createTask({ title: '生活项', tags: ['生活'] });
-  const ask = ai.handle('把所有工作标签的任务删掉');
+  const ask = ai.handle('把所有工作标签的待办删掉');
   assert.strictEqual(ask.intent, 'batch');
   assert.strictEqual(ask.type, 'confirm');
   const r = ai.handle('确认执行');
   assert.strictEqual(r.type, 'batch');
-  assert.ok(!store.getAllTasks().some((t) => t.title === '工作项'), '工作标签任务应删除');
-  assert.ok(store.getAllTasks().some((t) => t.title === '生活项'), '生活标签任务应保留');
+  assert.ok(!store.getAllTasks().some((t) => t.title === '工作项'), '工作标签待办应删除');
+  assert.ok(store.getAllTasks().some((t) => t.title === '生活项'), '生活标签待办应保留');
 });
 
-test('批量：把今天剩下的任务时间改到指定时刻', () => {
+test('批量：把今天剩下的待办时间改到指定时刻', () => {
   reset();
   const pad = (n) => (n < 10 ? '0' + n : '' + n);
   const now = new Date();
@@ -1416,7 +1416,7 @@ test('批量：把今天剩下的任务时间改到指定时刻', () => {
   store.createTask({ title: '下午的事', due: `${dayKey} 16:00`, status: 'done' });
   store.createTask({ title: '明天的事', due: `${dayKey.replace(/(\d+)$/, (m) => String(Number(m) + 1))} 09:00` });
 
-  const ask = ai.handle('把今天剩下的所有任务时间都改到七点');
+  const ask = ai.handle('把今天剩下的所有待办时间都改到七点');
   assert.strictEqual(ask.intent, 'batch');
   assert.strictEqual(ask.type, 'confirm', '批量改时间需要确认');
   const r = ai.handle('确认执行');
@@ -1424,14 +1424,14 @@ test('批量：把今天剩下的任务时间改到指定时刻', () => {
   const morning = store.getAllTasks().find((t) => t.title === '上午的事');
   assert.ok(morning.due.endsWith('07:00'), `due=${morning.due}`);
   const afternoon = store.getAllTasks().find((t) => t.title === '下午的事');
-  assert.ok(afternoon.due.endsWith('16:00'), '已完成任务不应被修改');
+  assert.ok(afternoon.due.endsWith('16:00'), '已完成待办不应被修改');
   const tomorrow = store.getAllTasks().find((t) => t.title === '明天的事');
-  assert.ok(tomorrow.due.endsWith('09:00'), '明天的任务不应被修改');
+  assert.ok(tomorrow.due.endsWith('09:00'), '明天的待办不应被修改');
 });
 
 test('批量：清空回收站', () => {
   reset();
-  const t = store.createTask({ title: '待删任务' });
+  const t = store.createTask({ title: '待删待办' });
   store.deleteTask(t.id);
   const ask = ai.handle('清空回收站');
   assert.strictEqual(ask.intent, 'batch');
@@ -1456,15 +1456,15 @@ test('备份：从备份恢复覆盖当前数据', () => {
   reset();
   // 先创建一份备份（含当前种子数据）
   const file = store.backup();
-  // 清空并新增一条任务，模拟数据变化
+  // 清空并新增一条待办，模拟数据变化
   store.clearAllTasks();
-  store.createTask({ title: '临时任务' });
-  assert.strictEqual(store.getAllTasks().length, 1, '当前应只有临时任务');
+  store.createTask({ title: '临时待办' });
+  assert.strictEqual(store.getAllTasks().length, 1, '当前应只有临时待办');
   // 恢复到备份点
   const res = store.restoreFromBackup(file);
   assert.strictEqual(res.ok, true);
-  assert.ok(res.count > 1, '恢复后任务数应多于 1');
-  assert.ok(!store.getAllTasks().some((t) => t.title === '临时任务'), '临时任务应被覆盖');
+  assert.ok(res.count > 1, '恢复后待办数应多于 1');
+  assert.ok(!store.getAllTasks().some((t) => t.title === '临时待办'), '临时待办应被覆盖');
 });
 
 test('备份：备份到外部目录', () => {
@@ -1478,13 +1478,13 @@ test('备份：备份到外部目录', () => {
 /* ============ 周报生成 ============ */
 test('周报：生成本周 Markdown 周报', () => {
   reset();
-  // 完成一条任务，确保有完成记录
-  const t = store.createTask({ title: '周报测试任务', project: '测试项目', tags: ['工作'] });
+  // 完成一条待办，确保有完成记录
+  const t = store.createTask({ title: '周报测试待办', project: '测试项目', tags: ['工作'] });
   store.completeTask(t.id);
   const md = store.generateWeeklyReport(0);
   assert.ok(md.includes('# 工作周报'), '应包含周报标题');
   assert.ok(md.includes('本周完成'), '应包含本周概览');
-  assert.ok(md.includes('周报测试任务'), '应包含完成的任务');
+  assert.ok(md.includes('周报测试待办'), '应包含完成的待办');
   assert.ok(md.includes('测试项目'), '应包含项目统计');
   assert.ok(md.includes('工作'), '应包含标签统计');
 });
@@ -1533,14 +1533,14 @@ test('Agent 报告：聊天里的日报/周报查询走只读 record_query，模
   const weekly = ai.handle('整理本周周报');
   assert.strictEqual(weekly.intent, 'record_query');
   assert.ok(weekly.markdown.includes('# 工作周报'));
-  assert.strictEqual(JSON.stringify(store.getAllTasks()), before, '记录查询不应修改任务');
+  assert.strictEqual(JSON.stringify(store.getAllTasks()), before, '记录查询不应修改待办');
   assert.strictEqual(store.getAgentState().reportSession, null, '聊天查询不建立报告修订会话');
 });
 
 test('报告事实快照：来源稳定可核对，事实变化后指纹更新', (context) => {
   useMorning(context);
   reset();
-  const task = store.createTask({ title: '可追溯报告任务', project: 'Agent 报告', tags: ['工作'] });
+  const task = store.createTask({ title: '可追溯报告待办', project: 'Agent 报告', tags: ['工作'] });
   store.completeTask(task.id);
   const first = store.buildReportSnapshot({ period: 'daily', offset: 0, now: Date.now() });
   const second = store.buildReportSnapshot({ period: 'daily', offset: 0, now: Date.now() });
@@ -1549,7 +1549,7 @@ test('报告事实快照：来源稳定可核对，事实变化后指纹更新',
   assert.strictEqual(source.type, 'task');
   assert.ok(first.summary.completed.sourceIds.includes(source.id));
   assert.strictEqual(first.sourceFingerprint, second.sourceFingerprint);
-  store.updateTask(task.id, { title: '可追溯报告任务已更名' });
+  store.updateTask(task.id, { title: '可追溯报告待办已更名' });
   const changed = store.buildReportSnapshot({ period: 'daily', offset: 0, now: Date.now() });
   assert.notStrictEqual(changed.sourceFingerprint, first.sourceFingerprint);
 });
@@ -1613,7 +1613,7 @@ test('真正的报告 Agent：模型撰写与连续修订复用事实快照且�
     assert.ok(first.sources.some((item) => item.title === '购买生活用品'));
     const fingerprint = first.sourceFingerprint;
 
-    const revised = await ai.handleAuto('语气正式，压缩成五条，隐藏生活任务');
+    const revised = await ai.handleAuto('语气正式，压缩成五条，隐藏生活待办');
     assert.strictEqual(revised.authoredBy, 'model');
     assert.strictEqual(revised.sourceFingerprint, fingerprint);
     assert.strictEqual(revised.preferences.audience, '老板');
@@ -1633,7 +1633,7 @@ test('真正的报告 Agent：模型撰写与连续修订复用事实快照且�
   }
 });
 
-test('报告事实快照包含任务语境、子任务进度和新增事项', (context) => {
+test('报告事实快照包含待办语境、子待办进度和新增事项', (context) => {
   useMorning(context);
   reset();
   const now = Date.now();
@@ -1655,7 +1655,7 @@ test('报告事实快照包含任务语境、子任务进度和新增事项', (c
     completedTitles: ['增强事实快照'],
     pendingTitles: ['真实窗口验收']
   });
-  assert.match(source.detail, /子任务：已完成 1\/2/);
+  assert.match(source.detail, /子待办：已完成 1\/2/);
 });
 
 test('报告工作记录：纳入可追溯来源并按项目合并成果与进展', async (context) => {
@@ -2067,13 +2067,13 @@ test('周报：计划建议只包含所选周期的下一周待办', () => {
     const pad = (n) => String(n).padStart(2, '0');
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
   };
-  store.createTask({ title: '下一周范围内任务', status: 'todo', due: due(nextMonday) });
-  store.createTask({ title: '下一周范围外任务', status: 'todo', due: due(later) });
+  store.createTask({ title: '下一周范围内待办', status: 'todo', due: due(nextMonday) });
+  store.createTask({ title: '下一周范围外待办', status: 'todo', due: due(later) });
 
   const md = store.generateWeeklyReport(0);
   const plan = md.slice(md.indexOf('## 七、下一周计划建议'));
-  assert.ok(plan.includes('下一周范围内任务'));
-  assert.ok(!plan.includes('下一周范围外任务'));
+  assert.ok(plan.includes('下一周范围内待办'));
+  assert.ok(!plan.includes('下一周范围外待办'));
   assert.ok(plan.includes(' ~ '), '标题应展示计划周期');
 });
 
@@ -2152,7 +2152,7 @@ test('真实模型体验：明确创建走本地快路径且立即报告执行�
   }
 });
 
-test('真实模型体验：今日任务速记直接创建今天任务且不请求模型', async (context) => {
+test('真实模型体验：今日待办速记直接创建今天待办且不请求模型', async (context) => {
   useMorning(context);
   reset();
   const previous = store.getSettings();
@@ -2163,10 +2163,10 @@ test('真实模型体验：今日任务速记直接创建今天任务且不请�
   let fetchCount = 0;
   global.fetch = async () => {
     fetchCount += 1;
-    throw new Error('今日任务速记不应请求模型');
+    throw new Error('今日待办速记不应请求模型');
   };
   try {
-    const result = await ai.handleAuto('今日任务 核查草案召唤两个衍生构筑的升级配置和描述是否正确', {
+    const result = await ai.handleAuto('今日待办 核查草案召唤两个衍生构筑的升级配置和描述是否正确', {
       onProgress() {}
     });
     assert.strictEqual(result.type, 'create');
@@ -2183,15 +2183,15 @@ test('真实模型体验：今日任务速记直接创建今天任务且不请�
   }
 });
 
-test('今日任务速记：查询表达不会误创建任务', () => {
-  assert.strictEqual(ai.parse('今日任务').intent, 'query');
-  assert.strictEqual(ai.parse('今日任务有哪些').intent, 'query');
-  assert.strictEqual(ai.parse('查看今日任务').intent, 'query');
-  assert.notStrictEqual(ai.parse('今日任务 核查过了吗').intent, 'create');
+test('今日待办速记：查询表达不会误创建待办', () => {
+  assert.strictEqual(ai.parse('今日待办').intent, 'query');
+  assert.strictEqual(ai.parse('今日待办有哪些').intent, 'query');
+  assert.strictEqual(ai.parse('查看今日待办').intent, 'query');
+  assert.notStrictEqual(ai.parse('今日待办 核查过了吗').intent, 'create');
 });
 
-test('统一语义路由：任务速记保留内容载荷并区分句面疑问', () => {
-  const capture = routeSemanticInput('今日任务 核查两个衍生构筑的描述是否正确');
+test('统一语义路由：待办速记保留内容载荷并区分句面疑问', () => {
+  const capture = routeSemanticInput('今日待办 核查两个衍生构筑的描述是否正确');
   assert.deepStrictEqual({
     intent: capture.intent,
     operationCue: capture.operationCue,
@@ -2212,7 +2212,7 @@ test('统一语义路由：任务速记保留内容载荷并区分句面疑问',
     route: 'protected-local'
   });
 
-  const query = routeSemanticInput('今日任务有哪些？');
+  const query = routeSemanticInput('今日待办有哪些？');
   assert.strictEqual(query.intent, 'query');
   assert.strictEqual(query.questionCue, true);
   assert.strictEqual(query.protected, true);
@@ -2230,7 +2230,7 @@ test('统一语义路由：自然表达语料保持操作、实体、时间和�
 });
 
 test('统一语义路由：受保护意图会纠正相反的模型结论', () => {
-  const capture = routeSemanticInput('今日任务 核查发布配置');
+  const capture = routeSemanticInput('今日待办 核查发布配置');
   const correctedCreate = reconcileModelRoute(capture, {
     intent: 'query', params: { range: 'today' }, confidence: 'high'
   }, ai.parse(capture.raw));
@@ -2246,7 +2246,7 @@ test('统一语义路由：受保护意图会纠正相反的模型结论', () =>
   assert.strictEqual(rewrittenTitle.params.title, '核查发布配置');
   assert.strictEqual(rewrittenTitle.semanticOverride, undefined);
 
-  const query = routeSemanticInput('今日任务有哪些');
+  const query = routeSemanticInput('今日待办有哪些');
   const correctedQuery = reconcileModelRoute(query, {
     intent: 'create', params: { title: '错误创建' }, confidence: 'high'
   }, ai.parse(query.raw));
@@ -2254,16 +2254,16 @@ test('统一语义路由：受保护意图会纠正相反的模型结论', () =>
   assert.strictEqual(correctedQuery.params.range, 'today');
   assert.strictEqual(correctedQuery.params.title, undefined);
 
-  const operationQuestion = routeSemanticInput('这个任务可以删除吗？');
+  const operationQuestion = routeSemanticInput('这个待办可以删除吗？');
   const blockedWrite = reconcileModelRoute(operationQuestion, {
-    intent: 'delete', params: { target: '这个任务' }, confidence: 'high'
+    intent: 'delete', params: { target: '这个待办' }, confidence: 'high'
   });
   assert.strictEqual(blockedWrite.intent, 'delete');
   assert.strictEqual(blockedWrite.confidence, 'low');
   assert.match(blockedWrite.semanticConflict.message, /查询还是修改数据/);
 });
 
-test('真实模型：模型不能把受保护的今日任务速记改成查询', async () => {
+test('真实模型：模型不能把受保护的今日待办速记改成查询', async () => {
   reset();
   const previous = store.getSettings();
   store.updateSettings({
@@ -2277,7 +2277,7 @@ test('真实模型：模型不能把受保护的今日任务速记改成查询',
     }) } }] })
   });
   try {
-    const parsed = await ai.parseWithLLM('今日任务 核查发布配置');
+    const parsed = await ai.parseWithLLM('今日待办 核查发布配置');
     assert.strictEqual(parsed.intent, 'create');
     assert.strictEqual(parsed.params.title, '核查发布配置');
     assert.strictEqual(parsed.semantic.protected, true);
@@ -2293,9 +2293,9 @@ test('真实模型：模型不能把受保护的今日任务速记改成查询',
   }
 });
 
-test('统一语义路由：任务内对话固定当前任务实体且只生成删除预览', async () => {
+test('统一语义路由：待办内对话固定当前待办实体且只生成删除预览', async () => {
   reset();
-  const task = store.createTask({ title: '任务内语义边界' });
+  const task = store.createTask({ title: '待办内语义边界' });
   const previous = store.getSettings();
   store.updateSettings({
     aiStage: 'llm', aiProvider: 'custom', aiBaseUrl: 'https://example.invalid/v1', aiApiKey: 'test-key', aiModel: 'test-model'
@@ -2313,7 +2313,7 @@ test('统一语义路由：任务内对话固定当前任务实体且只生成�
     assert.strictEqual(preview.type, 'task_action_preview');
     assert.strictEqual(preview.action.intent, 'delete');
     assert.strictEqual(preview.action.params.taskId, task.id);
-    assert.ok(store.getTask(task.id), '生成预览时不得删除当前任务');
+    assert.ok(store.getTask(task.id), '生成预览时不得删除当前待办');
   } finally {
     global.fetch = originalFetch;
     store.updateSettings({
@@ -2323,9 +2323,9 @@ test('统一语义路由：任务内对话固定当前任务实体且只生成�
   }
 });
 
-test('任务对话小窗：会话自持记忆，不读写主窗口侧边栏对话记录', async () => {
+test('待办对话小窗：会话自持记忆，不读写主窗口侧边栏对话记录', async () => {
   reset();
-  const task = store.createTask({ title: '小窗隔离任务' });
+  const task = store.createTask({ title: '小窗隔离待办' });
   const previous = store.getSettings();
   store.updateSettings({
     aiStage: 'llm', aiProvider: 'custom', aiBaseUrl: 'https://example.invalid/v1', aiApiKey: 'test-key', aiModel: 'test-model'
@@ -2372,12 +2372,12 @@ test('任务对话小窗：会话自持记忆，不读写主窗口侧边栏对�
 });
 
 test('本地快路径：明确创建前缀保护标题中的操作词并清理截止残词', () => {
-  const parsed = ai.parse('新建任务：取消后恢复验证，今天 21:00 截止');
+  const parsed = ai.parse('新建待办：取消后恢复验证，今天 21:00 截止');
   assert.strictEqual(parsed.intent, 'create');
   assert.strictEqual(parsed.params.title, '取消后恢复验证');
   assert.match(parsed.params.due, / 21:00$/);
 
-  const completeTitle = ai.parse('新建任务：完成删除流程复盘');
+  const completeTitle = ai.parse('新建待办：完成删除流程复盘');
   assert.strictEqual(completeTitle.intent, 'create');
   assert.strictEqual(completeTitle.params.title, '完成删除流程复盘');
 
@@ -2521,7 +2521,7 @@ test('真实模型：解析时携带最近对话并保留精细操作参数', as
   }
 });
 
-test('真实模型：通用对话使用有限历史和任务上下文', async () => {
+test('真实模型：通用对话使用有限历史和待办上下文', async () => {
   reset();
   resetMemos();
   store.clearChat();
@@ -2676,7 +2676,7 @@ test('真实模型：备忘录操作只由模型解析，修改仍走本地规�
     };
   };
   try {
-    const result = await ai.handleAuto('把刚才那份客户决定转成任务');
+    const result = await ai.handleAuto('把刚才那份客户决定转成待办');
     assert.strictEqual(result.engine, 'llm');
     assert.strictEqual(result.type, 'memo_to_task');
     assert.strictEqual(result.memo.id, memo.id);
@@ -2734,7 +2734,7 @@ test('真实模型：服务超时后本地判断必须确认且不会立即修�
   }
 });
 
-test('真实模型：模型失败时不会静默创建规则引擎猜出的任务', async () => {
+test('真实模型：模型失败时不会静默创建规则引擎猜出的待办', async () => {
   reset();
   const previous = store.getSettings();
   store.updateSettings({
@@ -2777,10 +2777,10 @@ test('真实模型：分阶段超时——连接超时走 TimeoutError，降级�
     const before = store.getAllTasks().length;
     const result = await ai.handleAuto('帮我把 3 号项目报告明天上午十点前提交');
     assert.strictEqual(result.degradeNotice, '模型响应超时');
-    // 超时后应安全降级：给出本地判断 + 确认，不会把 0 个任务创建出来
+    // 超时后应安全降级：给出本地判断 + 确认，不会把 0 个待办创建出来
     assert.ok(result.type === 'confirm' || result.fallbackMode === 'confirm_local' || result.fallbackMode === 'preflight_local',
       `应进入确认态而非强写: type=${result.type}, fallbackMode=${result.fallbackMode}`);
-    assert.strictEqual(store.getAllTasks().length, before, '模型失败时不得擅自创建任务');
+    assert.strictEqual(store.getAllTasks().length, before, '模型失败时不得擅自创建待办');
   } finally {
     global.fetch = originalFetch;
     store.updateSettings({
@@ -2926,7 +2926,7 @@ test('真实模型：非流式返回 reasoning 时一次性注入思考块', asy
                 { heading: '建议', kind: 'suggestions', items: [{ text: '继续推进真实窗口验证。', sourceIds: [] }] }
               ]
             }),
-            reasoning: '先用已完成任务作为 facts，基于 t1 推导 analysis，再写一条下一步建议。下周计划先空。'
+            reasoning: '先用已完成待办作为 facts，基于 t1 推导 analysis，再写一条下一步建议。下周计划先空。'
           }
         }]
       }),
@@ -2980,7 +2980,7 @@ test('真实模型：只读查询失败时可安全使用本地能力', async ()
   }
 });
 
-test('真实模型：普通建议失败时不会被宽泛的安排词误导为任务排序', async () => {
+test('真实模型：普通建议失败时不会被宽泛的安排词误导为待办排序', async () => {
   reset();
   const previous = store.getSettings();
   store.updateSettings({
@@ -3105,10 +3105,10 @@ test('真实模型：非法字段不会进入执行层', async () => {
   }
 });
 
-test('真实模型：结构化上下文明确区分任务、备忘录和最近指代', async () => {
+test('真实模型：结构化上下文明确区分待办、备忘录和最近指代', async () => {
   reset();
   resetMemos();
-  const task = store.createTask({ title: '构筑优化任务' });
+  const task = store.createTask({ title: '构筑优化待办' });
   const memo = store.createMemo({ title: '构筑优化备忘', content: '地图节奏和流派平衡' });
   ai.handle('查看备忘录 构筑优化');
   const previous = store.getSettings();
@@ -3157,7 +3157,7 @@ test('真实模型：低置信度只追问，不执行写操作', async () => {
       intent: 'delete',
       confidence: 'low',
       target: '客户记录',
-      clarification: '你要删除同名的任务，还是备忘录？'
+      clarification: '你要删除同名的待办，还是备忘录？'
     }) } }] })
   });
   try {
@@ -3165,7 +3165,7 @@ test('真实模型：低置信度只追问，不执行写操作', async () => {
     const memoCount = store.getAllMemos().length;
     const result = await ai.handleAuto('把客户记录删了');
     assert.strictEqual(result.type, 'clarify');
-    assert.match(result.message, /同名的任务，还是备忘录|同时存在任务和备忘录/);
+    assert.match(result.message, /同名的待办，还是备忘录|同时存在待办和备忘录/);
     assert.strictEqual(store.getAllTasks().length, taskCount);
     assert.strictEqual(store.getAllMemos().length, memoCount);
     assert.strictEqual(store.getAgentState().pending.kind, 'model_clarification');
@@ -3179,7 +3179,7 @@ test('真实模型：低置信度只追问，不执行写操作', async () => {
   }
 });
 
-test('真实模型：同名任务与备忘录时删除确认卡先锁定任务且可恢复', async () => {
+test('真实模型：同名待办与备忘录时删除确认卡先锁定待办且可恢复', async () => {
   reset();
   resetMemos();
   const task = store.createTask({ title: '同名客户记录' });
@@ -3201,7 +3201,7 @@ test('真实模型：同名任务与备忘录时删除确认卡先锁定任务�
     const question = await ai.handleAuto('删掉同名客户记录');
     assert.strictEqual(question.type, 'confirm');
     assert.strictEqual(question.intent, 'delete');
-    assert.match(question.message, /要删除任务「同名客户记录」/);
+    assert.match(question.message, /要删除待办「同名客户记录」/);
     assert.match(question.message, /回收站/);
     assert.ok(store.getTask(task.id));
     assert.ok(store.getMemo(memo.id));
@@ -3224,7 +3224,7 @@ test('真实模型：同名任务与备忘录时删除确认卡先锁定任务�
 test('真实模型：确认阶段的用户纠正会重新理解而不是重复确认', async () => {
   reset();
   resetMemos();
-  const task = store.createTask({ title: '错误任务目标' });
+  const task = store.createTask({ title: '错误待办目标' });
   const memo = store.createMemo({ title: '正确备忘目标', content: '应操作这条' });
   const previous = store.getSettings();
   store.updateSettings({
@@ -3237,7 +3237,7 @@ test('真实模型：确认阶段的用户纠正会重新理解而不是重复�
     requestCount += 1;
     requests.push(JSON.parse(options.body));
     const response = requestCount === 1
-      ? { schemaVersion: 1, intent: 'delete', confidence: 'high', target: '错误任务目标' }
+      ? { schemaVersion: 1, intent: 'delete', confidence: 'high', target: '错误待办目标' }
       : { schemaVersion: 1, intent: 'memo_to_task', confidence: 'high', target: '正确备忘目标' };
     return {
       ok: true,
@@ -3247,11 +3247,11 @@ test('真实模型：确认阶段的用户纠正会重新理解而不是重复�
   try {
     const wrongProposal = await ai.handleAuto('把不需要的内容删掉');
     assert.strictEqual(wrongProposal.type, 'confirm');
-    assert.match(wrongProposal.message, /错误任务目标/);
+    assert.match(wrongProposal.message, /错误待办目标/);
 
     const corrected = await ai.handleAuto('不对，我说的是备忘录“正确备忘目标”');
     assert.strictEqual(corrected.intent, 'memo_to_task');
-    assert.ok(corrected.task, '纠正后应重新理解并执行备忘转任务');
+    assert.ok(corrected.task, '纠正后应重新理解并执行备忘转待办');
     assert.strictEqual(corrected.task.title, '正确备忘目标');
     assert.doesNotMatch(corrected.message, /仍在等待确认/);
     assert.match(requests[1].messages[0].content, /把不需要的内容删掉/);
@@ -3272,7 +3272,7 @@ test('真实模型：确认阶段的用户纠正会重新理解而不是重复�
 test('真实模型：稳定的最近指代不会为可撤销修改重复确认', async () => {
   reset();
   const task = store.createTask({ title: '客户续约方案', pri: 2 });
-  ai.handle('查看任务 客户续约方案');
+  ai.handle('查看待办 客户续约方案');
   const previous = store.getSettings();
   store.updateSettings({
     aiStage: 'llm', aiProvider: 'custom', aiBaseUrl: 'https://example.invalid/v1', aiApiKey: 'test-key', aiModel: 'test-model'
@@ -3319,7 +3319,7 @@ test('真实模型：唯一完整标题的恢复操作不会重复确认', async
     assert.strictEqual(result.confidence, 'high');
     assert.strictEqual(store.getTask(task.id).title, '误删的发布清单');
     assert.strictEqual(store.getTask(task.id).status, 'todo');
-    assert.strictEqual(store.getDeletedTasks().length, 0, '恢复操作应把任务从回收站取回');
+    assert.strictEqual(store.getDeletedTasks().length, 0, '恢复操作应把待办从回收站取回');
   } finally {
     global.fetch = originalFetch;
     store.updateSettings({
@@ -3332,12 +3332,12 @@ test('真实模型：唯一完整标题的恢复操作不会重复确认', async
 test('本地降级：备忘录正文里的“看重”不会把创建误判成查询', () => {
   reset();
   resetMemos();
-  const parsed = ai.parse('这不是任务，存到备忘录：客户更看重稳定性，下次评审先讲容灾方案');
+  const parsed = ai.parse('这不是待办，存到备忘录：客户更看重稳定性，下次评审先讲容灾方案');
   assert.strictEqual(parsed.intent, 'memo_create');
   assert.match(parsed.params.memoContent, /客户更看重稳定性/);
 });
 
-test('真实模型：最近备忘录上下文的“转成任务”直接转任务', async () => {
+test('真实模型：最近备忘录上下文的“转成待办”直接转待办', async () => {
   reset();
   resetMemos();
   const memo = store.createMemo({ title: '地图优化想法', content: '盘点障碍物\n调整奖励路线' });
@@ -3354,7 +3354,7 @@ test('真实模型：最近备忘录上下文的“转成任务”直接转任�
     }) } }] })
   });
   try {
-    const result = await ai.handleAuto('把这个转成任务');
+    const result = await ai.handleAuto('把这个转成待办');
     assert.strictEqual(result.intent, 'memo_to_task');
     assert.strictEqual(result.type, 'memo_to_task');
     assert.strictEqual(result.task.title, memo.title);
@@ -3371,7 +3371,7 @@ test('真实模型：最近备忘录上下文的“转成任务”直接转任�
 
 test('真实模型：复合写请求被模型截断时阻断残缺操作', async () => {
   reset();
-  const task = store.createTask({ title: '旧任务' });
+  const task = store.createTask({ title: '旧待办' });
   const previous = store.getSettings();
   store.updateSettings({
     aiStage: 'llm', aiProvider: 'custom', aiBaseUrl: 'https://example.invalid/v1', aiApiKey: 'test-key', aiModel: 'test-model'
@@ -3380,11 +3380,11 @@ test('真实模型：复合写请求被模型截断时阻断残缺操作', async
   global.fetch = async () => ({
     ok: true,
     json: async () => ({ choices: [{ message: { content: JSON.stringify({
-      schemaVersion: 1, intent: 'delete', confidence: 'high', target: '旧任务'
+      schemaVersion: 1, intent: 'delete', confidence: 'high', target: '旧待办'
     }) } }] })
   });
   try {
-    const result = await ai.handleAuto('新建一项准备发布，然后删除旧任务');
+    const result = await ai.handleAuto('新建一项准备发布，然后删除旧待办');
     assert.strictEqual(result.intent, 'plan');
     assert.strictEqual(result.type, 'clarify');
     assert.match(result.message, /没有完整保留每一步/);
@@ -3402,7 +3402,7 @@ test('真实模型：复合写请求被模型截断时阻断残缺操作', async
 
 test('真实模型：服务失败时也不会把复合写请求降级成残缺操作', async () => {
   reset();
-  const task = store.createTask({ title: '旧任务' });
+  const task = store.createTask({ title: '旧待办' });
   const previous = store.getSettings();
   store.updateSettings({
     aiStage: 'llm', aiProvider: 'custom', aiBaseUrl: 'https://example.invalid/v1', aiApiKey: 'test-key', aiModel: 'test-model'
@@ -3410,7 +3410,7 @@ test('真实模型：服务失败时也不会把复合写请求降级成残缺�
   const originalFetch = global.fetch;
   global.fetch = async () => { throw new Error('network unavailable'); };
   try {
-    const result = await ai.handleAuto('新建一项准备发布，然后删除旧任务');
+    const result = await ai.handleAuto('新建一项准备发布，然后删除旧待办');
     assert.strictEqual(result.intent, 'plan');
     assert.strictEqual(result.type, 'clarify');
     assert.strictEqual(result.fallbackMode, 'compound_clarification');
@@ -3429,9 +3429,9 @@ test('真实模型：服务失败时也不会把复合写请求降级成残缺�
 test('真实模型：连续纠正会保留完整表达链而不是只记最后一句', async () => {
   reset();
   resetMemos();
-  const first = store.createTask({ title: '旧任务目标' });
-  const middle = store.createTask({ title: '中间任务目标' });
-  const finalTask = store.createTask({ title: '最终任务目标' });
+  const first = store.createTask({ title: '旧待办目标' });
+  const middle = store.createTask({ title: '中间待办目标' });
+  const finalTask = store.createTask({ title: '最终待办目标' });
   const previous = store.getSettings();
   store.updateSettings({
     aiStage: 'llm', aiProvider: 'custom', aiBaseUrl: 'https://example.invalid/v1', aiApiKey: 'test-key', aiModel: 'test-model'
@@ -3441,9 +3441,9 @@ test('真实模型：连续纠正会保留完整表达链而不是只记最后�
   global.fetch = async (url, options) => {
     requests.push(JSON.parse(options.body));
     const responses = [
-      { schemaVersion: 1, intent: 'delete', confidence: 'high', target: '旧任务目标' },
-      { schemaVersion: 1, intent: 'delete', confidence: 'high', target: '中间任务目标' },
-      { schemaVersion: 1, intent: 'complete', confidence: 'high', target: '最终任务目标' }
+      { schemaVersion: 1, intent: 'delete', confidence: 'high', target: '旧待办目标' },
+      { schemaVersion: 1, intent: 'delete', confidence: 'high', target: '中间待办目标' },
+      { schemaVersion: 1, intent: 'complete', confidence: 'high', target: '最终待办目标' }
     ];
     return {
       ok: true,
@@ -3452,12 +3452,12 @@ test('真实模型：连续纠正会保留完整表达链而不是只记最后�
   };
   try {
     assert.strictEqual((await ai.handleAuto('处理掉旧的内容')).type, 'confirm');
-    assert.strictEqual((await ai.handleAuto('不对，我说的是中间任务目标')).type, 'confirm');
-    const corrected = await ai.handleAuto('还是不对，应该完成最终任务目标');
+    assert.strictEqual((await ai.handleAuto('不对，我说的是中间待办目标')).type, 'confirm');
+    const corrected = await ai.handleAuto('还是不对，应该完成最终待办目标');
     assert.strictEqual(corrected.intent, 'complete');
     assert.strictEqual(corrected.type, 'complete');
     assert.match(requests[2].messages[0].content, /处理掉旧的内容/);
-    assert.match(requests[2].messages[0].content, /不对，我说的是中间任务目标/);
+    assert.match(requests[2].messages[0].content, /不对，我说的是中间待办目标/);
     assert.ok(store.getTask(first.id));
     assert.ok(store.getTask(middle.id));
     assert.strictEqual(store.getTask(finalTask.id).status, 'done');
@@ -3489,7 +3489,7 @@ test('真实模型：澄清后的短回答继续交给模型并保留安全确�
           intent: 'delete',
           confidence: 'low',
           target: '客户记录',
-          clarification: '你要删除同名的任务，还是备忘录？'
+          clarification: '你要删除同名的待办，还是备忘录？'
         }
       : { schemaVersion: 1, intent: 'memo_to_task', confidence: 'high', target: '客户记录' };
     return {
@@ -3549,7 +3549,7 @@ test('真实模型：澄清续接失败时保留状态且不按短回答本地�
         intent: 'delete',
         confidence: 'low',
         target: '失败续接记录',
-        clarification: '你要删除任务还是备忘录？'
+        clarification: '你要删除待办还是备忘录？'
       }) } }] })
     };
   };
@@ -3668,7 +3668,7 @@ test('真实模型：失败后的本地删除判断直接进入安全确认', as
   }
 });
 
-test('真实模型：一句话可规划独立的任务和备忘录新增操作', async () => {
+test('真实模型：一句话可规划独立的待办和备忘录新增操作', async () => {
   reset();
   resetMemos();
   const previous = store.getSettings();
@@ -3693,11 +3693,11 @@ test('真实模型：一句话可规划独立的任务和备忘录新增操作',
   };
   try {
     const taskCount = store.getAllTasks().length;
-    const proposal = await ai.handleAuto('记下客户喜欢 A 方案，再建个周五确认的任务');
+    const proposal = await ai.handleAuto('记下客户喜欢 A 方案，再建个周五确认的待办');
     assert.strictEqual(proposal.intent, 'plan');
     assert.strictEqual(proposal.type, 'confirm');
     assert.match(proposal.message, /创建备忘录「客户偏好」/);
-    assert.match(proposal.message, /创建任务「周五确认客户方案」/);
+    assert.match(proposal.message, /创建待办「周五确认客户方案」/);
     assert.strictEqual(store.getAllTasks().length, taskCount);
     assert.strictEqual(store.getAllMemos().length, 0);
 
@@ -3739,12 +3739,12 @@ test('组合新增：任一内容被后续修改时拒绝整体撤销', async ()
       confidence: 'high',
       actions: [
         { intent: 'memo_create', memoTitle: '整体撤销备忘', memoContent: '原始内容' },
-        { intent: 'create', title: '整体撤销任务' }
+        { intent: 'create', title: '整体撤销待办' }
       ]
     }) } }] })
   });
   try {
-    await ai.handleAuto('同时新增任务和备忘录');
+    await ai.handleAuto('同时新增待办和备忘录');
     const result = await ai.handleAuto('确认执行');
     store.updateTask(result.tasks[0].id, { pri: 4 });
     const undone = ai.undoAction(result.undo);
@@ -3784,8 +3784,8 @@ test('真实模型：组合计划可确认并原子执行修改与完成操作',
   try {
     const proposal = await ai.handleAuto('完成旧方案，然后把新方案改成紧急');
     assert.strictEqual(proposal.type, 'confirm');
-    assert.match(proposal.message, /完成任务「完成旧方案」/);
-    assert.match(proposal.message, /修改任务「调整新方案」/);
+    assert.match(proposal.message, /完成待办「完成旧方案」/);
+    assert.match(proposal.message, /修改待办「调整新方案」/);
     assert.strictEqual(store.getTask(first.id).status, 'todo');
     assert.strictEqual(store.getTask(second.id).pri, 2);
 
@@ -3809,19 +3809,19 @@ test('真实模型：组合计划可确认并原子执行修改与完成操作',
 
 test('组合事务：中途失败时回滚已经执行的操作', () => {
   reset();
-  const task = store.createTask({ title: '事务回滚任务', pri: 2 });
+  const task = store.createTask({ title: '事务回滚待办', pri: 2 });
   assert.throws(() => store.runAgentTransaction(() => {
     store.updateTask(task.id, { pri: 4 });
-    store.createTask({ title: '不应留下的任务' });
+    store.createTask({ title: '不应留下的待办' });
     throw new Error('模拟第二步失败');
   }), /模拟第二步失败/);
   assert.strictEqual(store.getTask(task.id).pri, 2);
-  assert.ok(!store.getAllTasks().some((entry) => entry.title === '不应留下的任务'));
+  assert.ok(!store.getAllTasks().some((entry) => entry.title === '不应留下的待办'));
 });
 
 test('真实模型：组合计划仍拒绝危险删除操作', async () => {
   reset();
-  const target = store.createTask({ title: '不得组合删除的任务' });
+  const target = store.createTask({ title: '不得组合删除的待办' });
   const previous = store.getSettings();
   store.updateSettings({
     aiStage: 'llm', aiProvider: 'custom', aiBaseUrl: 'https://example.invalid/v1', aiApiKey: 'test-key', aiModel: 'test-model'
@@ -3833,16 +3833,16 @@ test('真实模型：组合计划仍拒绝危险删除操作', async () => {
       schemaVersion: 1,
       confidence: 'high',
       actions: [
-        { intent: 'create', title: '允许新增的任务' },
-        { intent: 'delete', target: '不得组合删除的任务' }
+        { intent: 'create', title: '允许新增的待办' },
+        { intent: 'delete', target: '不得组合删除的待办' }
       ]
     }) } }] })
   });
   try {
-    const result = await ai.handleAuto('新建一项并删除旧任务');
+    const result = await ai.handleAuto('新建一项并删除旧待办');
     assert.strictEqual(result.type, 'clarify');
     assert.ok(store.getTask(target.id));
-    assert.ok(!store.getAllTasks().some((task) => task.title === '允许新增的任务'));
+    assert.ok(!store.getAllTasks().some((task) => task.title === '允许新增的待办'));
   } finally {
     global.fetch = originalFetch;
     store.updateSettings({
@@ -3892,7 +3892,7 @@ test('真实模型：危险操作确认阶段不再次请求模型', async () =>
   }
 });
 
-test('助手体验：完成任务后推荐真实的下一项', () => {
+test('助手体验：完成待办后推荐真实的下一项', () => {
   store.clearAllTasks();
   store.createTask({ title: '已经处理的事项', pri: 2 });
   store.createTask({ title: '下一项紧急工作', pri: 4 });
@@ -3922,7 +3922,7 @@ test('助手体验：「接下来呢」给出当前待办清单与优先级标�
   assert.match(result.message, /购买耗材.*\[低\]/);
 });
 
-test('助手体验：开始任务后状态变为进行中并沿用最近上下文', () => {
+test('助手体验：开始待办后状态变为进行中并沿用最近上下文', () => {
   store.clearAllTasks();
   store.createTask({ title: '核对发布清单', estimatedMinutes: 35 });
   const result = ai.handle('开始 核对发布清单');
@@ -3930,7 +3930,7 @@ test('助手体验：开始任务后状态变为进行中并沿用最近上下�
   assert.match(result.message, /已更新「核对发布清单」/);
   assert.match(result.message, /进行中/);
   assert.deepStrictEqual(result.followUps, [
-    { label: '查看任务', prompt: '查看刚说的那个任务' }
+    { label: '查看待办', prompt: '查看刚说的那个待办' }
   ]);
 });
 
@@ -3958,63 +3958,63 @@ test('助手体验：标题有小错时给出候选并沿用原操作', () => {
   assert.strictEqual(completed.task.id, task.id);
 });
 
-test('助手体验：今日新任务和清空待办给出不同下一步', () => {
+test('助手体验：今日新待办和清空待办给出不同下一步', () => {
   store.clearAllTasks();
   const created = ai.handle('今天 处理合同');
   assert.match(created.message, /已加入今天的安排/);
   assert.deepStrictEqual(created.followUps, [
-    { label: '开始这个任务', prompt: '开始 处理合同' },
+    { label: '开始这个待办', prompt: '开始 处理合同' },
     { label: '查看今日安排', prompt: '今天我要做什么' }
   ]);
 
   const completed = ai.handle('完成 处理合同');
-  assert.match(completed.message, /目前没有未完成任务了/);
+  assert.match(completed.message, /目前没有未完成待办了/);
   assert.deepStrictEqual(completed.followUps, [
     { label: '查看记录', prompt: '今天干了啥' }
   ]);
 });
 
-test('助手体验：查看任务快捷操作沿用最近任务上下文', () => {
+test('助手体验：查看待办快捷操作沿用最近待办上下文', () => {
   store.clearAllTasks();
   store.createTask({ title: '季度方案' });
   store.createTask({ title: '客户回访' });
   const updated = ai.handle('把 季度方案 改成紧急');
   assert.deepStrictEqual(updated.followUps[0], {
-    label: '查看任务',
-    prompt: '查看刚说的那个任务'
+    label: '查看待办',
+    prompt: '查看刚说的那个待办'
   });
   const query = ai.handle(updated.followUps[0].prompt);
   assert.match(query.message, /季度方案/);
   assert.doesNotMatch(query.message, /客户回访/);
 });
 
-test('助手体验：恢复已完成任务不会重新进入待办', () => {
+test('助手体验：恢复已完成待办不会重新进入待办', () => {
   store.clearAllTasks();
-  const task = store.createTask({ title: '已经完成的任务' });
+  const task = store.createTask({ title: '已经完成的待办' });
   store.completeTask(task.id);
   const completedAt = store.getTask(task.id).completedAt;
   store.deleteTask(task.id);
 
-  const restored = ai.handle('恢复 已经完成的任务');
+  const restored = ai.handle('恢复 已经完成的待办');
   assert.strictEqual(restored.type, 'update');
   assert.strictEqual(restored.task.status, 'done');
   assert.match(restored.message, /已从回收站恢复/);
   assert.deepStrictEqual(restored.followUps, [
-    { label: '查看任务', prompt: '查看刚说的那个任务' }
+    { label: '查看待办', prompt: '查看刚说的那个待办' }
   ]);
   assert.strictEqual(store.getTask(task.id).completedAt, completedAt);
 });
 
-test('助手体验：查询后的优先任务限制在本次结果集', () => {
+test('助手体验：查询后的优先待办限制在本次结果集', () => {
   store.clearAllTasks();
   const work = store.createTask({ title: '紧急工作', pri: 4, tags: ['工作'] });
   const life = store.createTask({ title: '生活采购', pri: 1, tags: ['生活'] });
   const otherLife = store.createTask({ title: '整理衣柜', pri: 2, tags: ['生活'] });
 
-  const result = ai.handle('#生活 的任务');
+  const result = ai.handle('#生活 的待办');
   assert.deepStrictEqual(result.taskIds, [life.id, otherLife.id]);
   assert.deepStrictEqual(result.followUps, [
-    { label: '开始优先任务', prompt: '开始 整理衣柜' }
+    { label: '开始优先待办', prompt: '开始 整理衣柜' }
   ]);
   assert.notStrictEqual(result.followUps[0].prompt, `开始 ${work.title}`);
 });
@@ -4068,15 +4068,15 @@ test('精细修改：加备注', () => {
   assert.strictEqual(updated.desc, '记得带资料', '应更新备注');
 });
 
-test('子任务：加子任务已下线，不再写入 children', () => {
+test('子待办：加子待办已下线，不再写入 children', () => {
   reset();
   const t = store.createTask({ title: '写方案' });
-  const r = ai.handle('给 写方案 加子任务 搭框架');
+  const r = ai.handle('给 写方案 加子待办 搭框架');
   assert.notStrictEqual(r.intent, 'child');
-  assert.deepStrictEqual(store.getTask(t.id).children, [], '下线后不得新增子任务');
+  assert.deepStrictEqual(store.getTask(t.id).children, [], '下线后不得新增子待办');
 });
 
-test('顺延：推迟任务 → update(days)', () => {
+test('顺延：推迟待办 → update(days)', () => {
   reset();
   const t = store.createTask({ title: '写方案', due: '2026-08-20 15:00' });
   const r = ai.handle('把 写方案 推迟 3 天');
@@ -4090,12 +4090,12 @@ test('顺延：推迟任务 → update(days)', () => {
 
 test('恢复：从回收站恢复 → update(status=todo)', () => {
   reset();
-  const t = store.createTask({ title: '待恢复任务' });
+  const t = store.createTask({ title: '待恢复待办' });
   store.deleteTask(t.id);
-  const r = ai.handle('恢复 待恢复任务');
+  const r = ai.handle('恢复 待恢复待办');
   assert.strictEqual(r.intent, 'update');
   assert.match(r.message, /已从回收站恢复/);
-  assert.ok(store.getAllTasks().some((x) => x.title === '待恢复任务'), '任务应恢复');
+  assert.ok(store.getAllTasks().some((x) => x.title === '待恢复待办'), '待办应恢复');
 });
 
 /* ============ 备忘录 ============ */
@@ -4150,7 +4150,7 @@ test('备忘录：JSON 导出与备份恢复包含备忘录', () => {
   assert.ok(store.getAllMemos().some((item) => item.title === '备份校验'));
 });
 
-test('助手：明确的备忘请求不会创建任务', () => {
+test('助手：明确的备忘请求不会创建待办', () => {
   reset();
   resetMemos();
   const before = store.getAllTasks().length;
@@ -4162,7 +4162,7 @@ test('助手：明确的备忘请求不会创建任务', () => {
   assert.match(store.getAllMemos()[0].content, /客户更喜欢 A 方案/);
 });
 
-test('Agent 备忘录上下文：查看后可用指代转为任务并撤销', () => {
+test('Agent 备忘录上下文：查看后可用指代转为待办并撤销', () => {
   reset();
   resetMemos();
   const memo = store.createMemo({ title: '客户回访要点', content: '确认预算和上线时间', tags: ['客户'] });
@@ -4171,17 +4171,17 @@ test('Agent 备忘录上下文：查看后可用指代转为任务并撤销', ()
   assert.strictEqual(viewed.type, 'memo_query');
   assert.strictEqual(viewed.memo.id, memo.id);
 
-  const converted = ai.handle('把这条备忘录转为任务');
+  const converted = ai.handle('把这条备忘录转为待办');
   assert.strictEqual(converted.type, 'memo_to_task');
   assert.strictEqual(converted.task.title, memo.title);
   assert.strictEqual(converted.task.desc, memo.content);
   assert.strictEqual(converted.undoable, true);
   assert.strictEqual(ai.undoAction(converted.undo).ok, true);
   assert.strictEqual(store.getTask(converted.task.id), null);
-  assert.ok(store.getMemo(memo.id), '撤销转任务不能删除原备忘录');
+  assert.ok(store.getMemo(memo.id), '撤销转待办不能删除原备忘录');
 });
 
-test('Agent 备忘录上下文：记住最近列表并按序号转为任务', () => {
+test('Agent 备忘录上下文：记住最近列表并按序号转为待办', () => {
   reset();
   resetMemos();
   const buildMemo = store.createMemo({
@@ -4197,7 +4197,7 @@ test('Agent 备忘录上下文：记住最近列表并按序号转为任务', ()
   assert.strictEqual(store.getAgentState().lastCollection.type, 'memo');
   assert.strictEqual(store.getAgentState().lastCollection.ids.length, 3);
 
-  const ask = ai.handle('把这条备忘录转为任务');
+  const ask = ai.handle('把这条备忘录转为待办');
   assert.strictEqual(ask.intent, 'memo_to_task');
   assert.strictEqual(ask.type, 'ask');
   assert.strictEqual(ask.candidates.length, 3);
@@ -4212,27 +4212,27 @@ test('Agent 备忘录上下文：记住最近列表并按序号转为任务', ()
   assert.strictEqual(created.type, 'memo_to_task');
   assert.strictEqual(created.task.title, buildMemo.title);
   assert.strictEqual(created.task.desc, buildMemo.content);
-  assert.ok(store.getMemo(buildMemo.id), '转任务后应保留原备忘录');
+  assert.ok(store.getMemo(buildMemo.id), '转待办后应保留原备忘录');
 
   const undone = ai.undoAction(created.undo);
   assert.strictEqual(undone.ok, true);
   assert.strictEqual(store.getTask(created.task.id), null);
 });
 
-test('Agent 备忘录上下文：标题关键词直接转为任务且不误搜任务', () => {
+test('Agent 备忘录上下文：标题关键词直接转为待办且不误搜待办', () => {
   reset();
   resetMemos();
   const memo = store.createMemo({ title: '游戏构筑与地图优化备忘', content: '构筑平衡\n地图节奏' });
   ai.handle('查看我的备忘录');
 
-  const result = ai.handle('把备忘录 构筑 转为任务');
+  const result = ai.handle('把备忘录 构筑 转为待办');
   assert.strictEqual(result.intent, 'memo_to_task');
   assert.strictEqual(result.type, 'memo_to_task');
   assert.strictEqual(result.task.title, memo.title);
   assert.ok(store.getMemo(memo.id), '原备忘录应保留');
 });
 
-test('Agent 备忘录上下文：过期列表不会把任务更新误判成备忘录', () => {
+test('Agent 备忘录上下文：过期列表不会把待办更新误判成备忘录', () => {
   reset();
   resetMemos();
   const memo = store.createMemo({ title: '旧备忘录', content: '已经过期的上下文' });
@@ -4248,7 +4248,7 @@ test('Agent 备忘录上下文：过期列表不会把任务更新误判成备�
   assert.strictEqual(result.task.id, target.id);
 });
 
-test('Agent 备忘录上下文：明确任务标题优先于仍有效的备忘录上下文', () => {
+test('Agent 备忘录上下文：明确待办标题优先于仍有效的备忘录上下文', () => {
   reset();
   resetMemos();
   store.createMemo({ title: '客户记录', content: '稍后处理' });
@@ -4271,7 +4271,7 @@ test('Agent 备忘录上下文：列出多条后不沿用之前的单条指代',
   assert.strictEqual(list.memoIds.length, 2);
   assert.strictEqual(store.getAgentState().lastEntity, null);
 
-  const ask = ai.handle('把这条备忘录转为任务');
+  const ask = ai.handle('把这条备忘录转为待办');
   assert.strictEqual(ask.type, 'ask');
   assert.strictEqual(ask.candidates.length, 2);
   assert.strictEqual(store.getAllTasks().some((task) => task.title === first.title || task.title === second.title), false);
@@ -4291,13 +4291,13 @@ test('Agent 实体识别：标题中的动作词不会被参数提取器删除',
   assert.strictEqual(store.getTask(task.id).status, 'doing');
 });
 
-test('Agent 备忘录消歧：可按序号选择后转为任务', () => {
+test('Agent 备忘录消歧：可按序号选择后转为待办', () => {
   reset();
   resetMemos();
   const first = store.createMemo({ title: '产品方案 A', content: '保守版本' });
   const second = store.createMemo({ title: '产品方案 B', content: '激进版本' });
 
-  const ask = ai.handle('把产品方案备忘录转成任务');
+  const ask = ai.handle('把产品方案备忘录转成待办');
   assert.strictEqual(ask.type, 'ask');
   assert.strictEqual(ask.candidates.length, 2);
   assert.ok(ask.candidates.every((candidate) => candidate.entityType === 'memo'));
@@ -4306,12 +4306,12 @@ test('Agent 备忘录消歧：可按序号选择后转为任务', () => {
   const converted = ai.handle('第二个');
   assert.strictEqual(converted.type, 'memo_to_task');
   assert.strictEqual(converted.task.title, chosen.title);
-  assert.ok(store.getMemo(chosen.id), '转任务后原备忘录保留');
+  assert.ok(store.getMemo(chosen.id), '转待办后原备忘录保留');
   const remainingId = chosen.id === first.id ? second.id : first.id;
   assert.ok(store.getMemo(remainingId));
 });
 
-test('本地 Agent：同名任务和备忘录时删除先确认任务且可取消', () => {
+test('本地 Agent：同名待办和备忘录时删除先确认待办且可取消', () => {
   reset();
   resetMemos();
   const task = store.createTask({ title: '本地同名记录' });
@@ -4327,34 +4327,34 @@ test('本地 Agent：同名任务和备忘录时删除先确认任务且可取�
 
   const result = ai.handle('取消');
   assert.strictEqual(result.type, 'info');
-  assert.ok(store.getTask(task.id), '取消后任务不能被改动');
+  assert.ok(store.getTask(task.id), '取消后待办不能被改动');
   assert.ok(store.getMemo(memo.id), '取消后备忘录不能被改动');
 });
 
-test('Agent 安全网：任务删除可取消，转任务可撤销', () => {
+test('Agent 安全网：待办删除可取消，转待办可撤销', () => {
   reset();
   resetMemos();
-  const task = store.createTask({ title: '临时决策任务' });
+  const task = store.createTask({ title: '临时决策待办' });
   const memo = store.createMemo({ title: '临时决策', content: '稍后复核' });
 
-  const ask = ai.handle('删除 临时决策任务');
+  const ask = ai.handle('删除 临时决策待办');
   assert.strictEqual(ask.type, 'confirm');
   assert.strictEqual(ai.handle('取消').type, 'info');
   assert.ok(store.getTask(task.id));
 
-  const converted = ai.handle('把备忘录 临时决策 转为任务');
+  const converted = ai.handle('把备忘录 临时决策 转为待办');
   assert.strictEqual(converted.type, 'memo_to_task');
   assert.strictEqual(converted.task.title, memo.title);
   const undone = ai.undoAction(converted.undo);
   assert.strictEqual(undone.ok, true);
   assert.strictEqual(store.getTask(converted.task.id), null);
-  assert.ok(store.getMemo(memo.id), '撤销转任务不应删除原备忘录');
+  assert.ok(store.getMemo(memo.id), '撤销转待办不应删除原备忘录');
 });
 
-test('助手：清空回收站同时清理任务和备忘录', () => {
+test('助手：清空回收站同时清理待办和备忘录', () => {
   reset();
   resetMemos();
-  const task = store.createTask({ title: '待清理任务' });
+  const task = store.createTask({ title: '待清理待办' });
   const memo = store.createMemo({ title: '待清理备忘录' });
   store.deleteTask(task.id);
   store.deleteMemo(memo.id);
@@ -4389,7 +4389,7 @@ test('Agent 多轮：修改追问支持只回答“紧急”或“明天”', ()
   const dueResult = ai.handle('明天');
   assert.strictEqual(dueResult.type, 'update');
   assert.ok(dueResult.task.due && dueResult.task.due.startsWith(dueResult.params.due.slice(0, 10)));
-  assert.ok(!store.getAllTasks().some((task) => task.title === '明天'), '补充截止时间不能误创建任务');
+  assert.ok(!store.getAllTasks().some((task) => task.title === '明天'), '补充截止时间不能误创建待办');
 });
 
 test('Agent 多轮：歧义候选支持直接回答序号', () => {
@@ -4404,7 +4404,7 @@ test('Agent 多轮：歧义候选支持直接回答序号', () => {
   assert.strictEqual(store.getTask(second.id).pri, 4);
 });
 
-test('Agent 安全：取消删除不会改动任务', () => {
+test('Agent 安全：取消删除不会改动待办', () => {
   reset();
   const ask = ai.handle('删除 整理报销单据');
   assert.strictEqual(ask.type, 'confirm');
@@ -4461,7 +4461,7 @@ test('Agent 会话恢复：过期状态会被清理', () => {
       intent: 'create',
       params: {},
       field: 'title',
-      message: '想创建什么任务？',
+      message: '想创建什么待办？',
       createdAt: Date.now() - 31 * 60 * 1000
     }
   });
@@ -4471,7 +4471,7 @@ test('Agent 会话恢复：过期状态会被清理', () => {
 
 test('Agent 多轮：新命令会打断旧追问', () => {
   reset();
-  const ask = ai.handle('创建任务');
+  const ask = ai.handle('创建待办');
   assert.strictEqual(ask.type, 'clarify');
   const result = ai.handle('今天我要做什么');
   assert.strictEqual(result.intent, 'query');
@@ -4479,7 +4479,7 @@ test('Agent 多轮：新命令会打断旧追问', () => {
   assert.ok(!store.getAllTasks().some((task) => task.title === '今天我要做什么'));
 });
 
-test('Agent 上下文：最近任务通过稳定 ID 跨重新初始化保留', () => {
+test('Agent 上下文：最近待办通过稳定 ID 跨重新初始化保留', () => {
   reset();
   const started = ai.handle('开始 写季度方案');
   const id = started.task.id;
@@ -4501,19 +4501,19 @@ test('Agent 上下文：清空对话同时清除待处理状态和最近指代',
   assert.strictEqual(result.type, 'clarify');
 });
 
-test('Agent 上下文：任务与备忘录切换后仍能按实体类型找回最近任务', () => {
+test('Agent 上下文：待办与备忘录切换后仍能按实体类型找回最近待办', () => {
   reset();
   resetMemos();
-  const task = store.createTask({ title: '跨类型上下文任务' });
-  const memo = store.createMemo({ title: '跨类型上下文备忘', content: '不要覆盖任务焦点' });
+  const task = store.createTask({ title: '跨类型上下文待办' });
+  const memo = store.createMemo({ title: '跨类型上下文备忘', content: '不要覆盖待办焦点' });
 
-  const started = ai.handle('开始 跨类型上下文任务');
+  const started = ai.handle('开始 跨类型上下文待办');
   assert.strictEqual(started.task.id, task.id);
   const viewed = ai.handle('查看备忘录 跨类型上下文备忘');
   assert.strictEqual(viewed.memo.id, memo.id);
   assert.strictEqual(store.getAgentState().lastEntity.type, 'memo');
 
-  const completed = ai.handle('完成刚才那个任务');
+  const completed = ai.handle('完成刚才那个待办');
   assert.strictEqual(completed.type, 'complete');
   assert.strictEqual(completed.task.id, task.id);
 });
@@ -4521,23 +4521,23 @@ test('Agent 上下文：任务与备忘录切换后仍能按实体类型找回�
 test('Agent 上下文：最近实体栈可跨重新初始化恢复且自动剔除过期引用', () => {
   reset();
   resetMemos();
-  const task = store.createTask({ title: '重启后的类型化任务' });
+  const task = store.createTask({ title: '重启后的类型化待办' });
   const memo = store.createMemo({ title: '重启后的类型化备忘', content: '用于切换焦点' });
-  ai.handle('开始 重启后的类型化任务');
+  ai.handle('开始 重启后的类型化待办');
   ai.handle('查看备忘录 重启后的类型化备忘');
   store.init();
 
-  const completed = ai.handle('完成刚才那个任务');
+  const completed = ai.handle('完成刚才那个待办');
   assert.strictEqual(completed.task.id, task.id);
 
   store.updateAgentState({
     lastEntity: { type: 'memo', id: memo.id, title: memo.title, ts: Date.now() },
     references: [{ type: 'task', id: task.id, title: task.title, ts: Date.now() - 31 * 60 * 1000 }]
   });
-  const stale = ai.handle('开始刚才那个任务');
+  const stale = ai.handle('开始刚才那个待办');
   assert.strictEqual(stale.type, 'error');
-  assert.match(stale.message, /没有找到与「刚才那个任务」相关的任务/);
-  assert.strictEqual(store.getTask(task.id).status, 'done', '过期引用不能让旧任务被重新开始');
+  assert.match(stale.message, /没有找到与「刚才那个待办」相关的待办/);
+  assert.strictEqual(store.getTask(task.id).status, 'done', '过期引用不能让旧待办被重新开始');
 });
 
 test('工作记录：完成幂等、重复生成、开始事件和删除后快照保留', () => {
@@ -4555,7 +4555,7 @@ test('工作记录：完成幂等、重复生成、开始事件和删除后快�
   store.init();
   assert.ok(Object.values(store.getWorklog()).flatMap(day => day.items).some(item => item.taskId === task.id));
 });
-test('工作记录：事务失败与撤销同时回滚任务及记录', () => {
+test('工作记录：事务失败与撤销同时回滚待办及记录', () => {
   const task = store.createTask({ title: '回滚工作记录' });
   const before = store.getWorklog();
   assert.throws(() => store.runAgentTransaction(() => { store.completeTask(task.id); throw new Error('中止'); }), /中止/);
@@ -4574,8 +4574,8 @@ test('工作记录：手动补充校验、报告来源与删除边界', () => {
   store.removeWorklogNote('2026-11-12',note.id);
   assert.throws(() => store.removeWorklogNote('2026-11-12',note.id), /不存在/);
 });
-test('捕获箱：转任务与撤销保留原备忘录字段', () => {
-  const memo = store.createMemo({ title: '捕获箱转任务', content: '正文', tags: ['记录'] });
+test('捕获箱：转待办与撤销保留原备忘录字段', () => {
+  const memo = store.createMemo({ title: '捕获箱转待办', content: '正文', tags: ['记录'] });
   const tx = store.convertMemoToTask(memo.id);
   assert.strictEqual(tx.value.desc, '正文');
   assert.ok(!store.getMemo(memo.id));

@@ -2,7 +2,7 @@
 
 /* ============================================================
  * 渲染进程主逻辑 - 工作台助手
- * 视图：今天 / 清单（任务+备忘录）/ 记录 / 设置
+ * 视图：今天 / 清单（待办+备忘录）/ 记录 / 设置
  * 右侧：AI 助手面板
  * ============================================================ */
 
@@ -15,9 +15,9 @@ let currentView = 'today';
 const viewScrollPositions = new Map();
 let listTab = 'tasks'; // 清单页内部分区：tasks | memos
 let currentSearch = '';
-let editingTask = null; // 正在编辑的任务（null = 新建）
+let editingTask = null; // 正在编辑的待办（null = 新建）
 let taskReorderBusy = false;
-let expandedIds = new Set(); // 展开的任务详情
+let expandedIds = new Set(); // 展开的待办详情
 let trashList = []; // 回收站列表
 let deletedMemos = [];
 let selectedMemoId = null;
@@ -84,7 +84,7 @@ function setButtonContent(button, label, iconName) {
 
 function loadErrorHtml(source, compact) {
   const labels = {
-    tasks: ['任务暂时无法读取', '已有数据不会被修改，请重试。'],
+    tasks: ['待办暂时无法读取', '已有数据不会被修改，请重试。'],
     memos: ['备忘录暂时无法读取', '已有内容不会被修改，请重试。'],
     trash: ['回收站暂时无法读取', '请稍后重试。'],
     startup: ['工作台暂时无法启动', '本地数据不会被修改，请重试。']
@@ -102,7 +102,7 @@ function applyDataLoadStates() {
       const target = document.getElementById(id);
       if (target) target.innerHTML = loadErrorHtml('tasks');
     });
-    $('#today-sub').textContent = '任务数据暂时不可用';
+    $('#today-sub').textContent = '待办数据暂时不可用';
   }
   const memoError = $('#memo-load-error');
   if (memoError) {
@@ -139,7 +139,7 @@ async function retryDataSource(source, button) {
       return;
     }
     renderAll();
-    toast(source === 'tasks' ? '任务已重新载入' : '备忘录已重新载入', 2500, null, 'ok');
+    toast(source === 'tasks' ? '待办已重新载入' : '备忘录已重新载入', 2500, null, 'ok');
   } catch (error) {
     if (source === 'tasks' || source === 'memos') dataLoadErrors[source] = error;
     applyDataLoadStates();
@@ -504,7 +504,7 @@ function bindPressedGroupKeyboard(group, selector) {
   });
 }
 
-/* ---------- 任务行渲染 ---------- */
+/* ---------- 待办行渲染 ---------- */
 function rowHTML(t) {
   const sub = [];
   if (t.desc) sub.push(esc(t.desc));
@@ -537,8 +537,8 @@ function rowHTML(t) {
       ];
   const menuId = `task-menu-${t.id}`;
   const quickActions = `<span class="task-overflow">
-    <button type="button" class="task-more" aria-haspopup="menu" aria-controls="${menuId}" aria-expanded="false" title="更多操作" aria-label="打开任务「${esc(t.title)}」的更多操作">${uiIcon('ellipsis')}</button>
-    <span class="task-menu hidden" id="${menuId}" role="menu" aria-label="任务「${esc(t.title)}」的更多操作">
+    <button type="button" class="task-more" aria-haspopup="menu" aria-controls="${menuId}" aria-expanded="false" title="更多操作" aria-label="打开待办「${esc(t.title)}」的更多操作">${uiIcon('ellipsis')}</button>
+    <span class="task-menu hidden" id="${menuId}" role="menu" aria-label="待办「${esc(t.title)}」的更多操作">
       ${menuItems.map(([act, icon, label, kind]) => `<button type="button" class="task-menu-item${kind ? ` ${kind}` : ''}" data-act="${act}" role="menuitem" tabindex="-1"><span class="task-menu-icon">${uiIcon(icon)}</span><span>${label}</span></button>`).join('')}
     </span>
   </span>`;
@@ -551,7 +551,7 @@ function rowHTML(t) {
     <div class="td-row"><span class="td-label">创建</span><span class="td-val">${fmtTime(t.createdAt)}</span></div>
     ${t.status === 'done' && t.completedAt ? `<div class="td-row"><span class="td-label">完成</span><span class="td-val">${fmtTime(t.completedAt)}</span></div>` : ''}
   </div>` : '';
-  const checkLabel = t.status === 'done' ? '重新打开' : '完成任务';
+  const checkLabel = t.status === 'done' ? '重新打开' : '完成待办';
   return `<div class="task-row${t.status === 'done' ? ' done' : ''}${t.status === 'archived' ? ' archived' : ''}${overdueCls}" data-id="${t.id}" draggable="true">
     <button type="button" class="task-check" title="${esc(checkLabel)}" aria-label="${esc(checkLabel)}" aria-pressed="${checked}">${checkIcon}</button>
     <div class="task-main">
@@ -563,7 +563,7 @@ function rowHTML(t) {
       ${repeatTag}
       ${dueHtml}
       ${doneTime}
-      <button type="button" class="statectl s-${t.status}" title="切换任务状态" aria-label="当前状态：${STATE_NAME[t.status]}，点击切换">${STATE_NAME[t.status]}</button>
+      <button type="button" class="statectl s-${t.status}" title="切换待办状态" aria-label="当前状态：${STATE_NAME[t.status]}，点击切换">${STATE_NAME[t.status]}</button>
       ${quickActions}
     </div>
   </div>`;
@@ -607,7 +607,7 @@ function quickPreviewModel(raw, parsed) {
   const params = parsed && parsed.params;
   const isCreate = parsed && parsed.intent === 'create' && params && params.title;
   if (!isCreate) {
-    return { label: '普通任务', title: value, fallback: true, meta: ['中优先级'] };
+    return { label: '普通待办', title: value, fallback: true, meta: ['中优先级'] };
   }
   const meta = [];
   if (params.due) meta.push(relDue(params.due));
@@ -688,8 +688,8 @@ function renderList(container, list) {
     if (currentSearch) {
       container.innerHTML = `<div class="empty">
         <div class="big" aria-hidden="true">${uiIcon('search')}</div>
-        <div class="empty-title">没有匹配的任务</div>
-        <p class="empty-hint">换个关键词，或清除搜索查看全部任务。</p>
+        <div class="empty-title">没有匹配的待办</div>
+        <p class="empty-hint">换个关键词，或清除搜索查看全部待办。</p>
         <button type="button" class="btn mini ghost empty-cta" id="empty-clear-search">清除搜索</button>
       </div>`;
       container.querySelector('#empty-clear-search').addEventListener('click', () => {
@@ -704,7 +704,7 @@ function renderList(container, list) {
     // 空状态 = 指引时刻：说明现状 + 给出下一步动作
     const st = {
       ico: 'plus',
-      title: '还没有任务',
+      title: '还没有待办',
       hint: '在快速添加框输入一句话，或让助手记下第一件事。',
       showBtn: true
     };
@@ -712,7 +712,7 @@ function renderList(container, list) {
       <div class="big" aria-hidden="true">${uiIcon(st.ico)}</div>
       <div class="empty-title">${st.title}</div>
       <p class="empty-hint">${st.hint}</p>
-      ${st.showBtn ? '<button type="button" class="btn mini empty-cta" id="empty-new-task">新建任务</button>' : ''}
+      ${st.showBtn ? '<button type="button" class="btn mini empty-cta" id="empty-new-task">新建待办</button>' : ''}
     </div>`;
     const cta = container.querySelector('#empty-new-task');
     if (cta) cta.addEventListener('click', () => openModal(null));
@@ -751,11 +751,11 @@ function renderToday() {
   if (!html) {
     html = `<div class="empty">
       <div class="big" aria-hidden="true">${uiIcon('today')}</div>
-      <div class="empty-title">今天没有到期任务</div>
+      <div class="empty-title">今天没有到期待办</div>
       <p class="empty-hint">可以继续处理已有事项，或安排下一件要紧事。</p>
       <div class="empty-actions">
-        <button type="button" class="btn mini ghost" id="today-empty-all">查看所有任务</button>
-        <button type="button" class="btn mini" id="today-empty-new">新建任务</button>
+        <button type="button" class="btn mini ghost" id="today-empty-all">查看所有待办</button>
+        <button type="button" class="btn mini" id="today-empty-new">新建待办</button>
       </div>
     </div>`;
   }
@@ -768,7 +768,7 @@ function renderToday() {
   $('#today-sub').textContent = `${overdue.length} 过期 · ${todays.length} 今天 · 今日完成 ${doneToday.length}`;
 }
 
-/* ---------- 视图：清单（任务） ---------- */
+/* ---------- 视图：清单（待办） ---------- */
 function renderTasks() {
   let list = tasks.filter((t) => !t._deleted);
   // 搜索：标题/描述/标签/项目关键词
@@ -839,7 +839,7 @@ async function commitTaskOrder(order, item, successMessage, refreshFailureMessag
       item.classList.remove('reorder-commit');
       playTransientClass(item, 'reorder-error', MOTION_MS.slow);
     }
-    toast('顺序未保存，任务仍在原位置', 3500, null, 'err');
+    toast('顺序未保存，待办仍在原位置', 3500, null, 'err');
     return false;
   } finally {
     if (item) item.classList.remove('reorder-commit');
@@ -864,7 +864,7 @@ async function reorderTaskByKeyboard(taskId, delta) {
   return commitTaskOrder(
     ids,
     item,
-    delta < 0 ? '已上移任务' : '已下移任务',
+    delta < 0 ? '已上移待办' : '已下移待办',
     '顺序已保存，但界面刷新失败'
   );
 }
@@ -1037,12 +1037,12 @@ function renderSettings() {
   <section class="set-group" id="settings-general" tabindex="-1" aria-labelledby="settings-general-title">
     <h3 class="set-group-title" id="settings-general-title">常规与数据</h3>
     <div class="set-row privacy-row">
-      <div><div class="sr-t">本地数据</div><div class="sr-d">任务、备忘录、设置和对话记录保存在本机。使用真实模型时，当前输入、最近 6 轮对话、与当前问题最相关的最多 40 条未归档任务和 30 条备忘录摘要会发送给所选服务商。</div></div>
+      <div><div class="sr-t">本地数据</div><div class="sr-d">待办、备忘录、设置和对话记录保存在本机。使用真实模型时，当前输入、最近 6 轮对话、与当前问题最相关的最多 40 条未归档待办和 30 条备忘录摘要会发送给所选服务商。</div></div>
       <span class="status-badge">本地存储</span>
     </div>
     ${sw('autoBackup', '自动备份', '每日 22:00 将数据快照备份到备份目录')}
     ${sw('autoStart', '开机自启', '登录系统后后台常驻，不弹主窗口')}
-    ${sw('notify', '系统通知提醒', '任务到点经系统通知中心推送')}
+    ${sw('notify', '系统通知提醒', '待办到点经系统通知中心推送')}
     ${sw('petEnabled', '桌面桌宠', '常驻桌面最表层的可爱助手，可拖拽、气泡提醒')}
     <div class="set-row">
       <div><div class="sr-t">本地数据文件夹</div><div class="sr-d data-path" id="data-dir" title="${esc(s.dataDir || '')}">${esc(s.dataDir || '')}</div></div>
@@ -1051,7 +1051,7 @@ function renderSettings() {
       </div>
     </div>
     <div class="set-row">
-      <div><div class="sr-t">导出与备份</div><div class="sr-d">JSON 包含任务与备忘录，CSV 仅包含任务</div></div>
+      <div><div class="sr-t">导出与备份</div><div class="sr-d">JSON 包含待办与备忘录，CSV 仅包含待办</div></div>
       <div class="setting-actions">
         <button type="button" class="btn mini ghost icon-text" id="btn-export-json" data-settings-scope="data">${uiIcon('download')}<span>导出 JSON</span></button>
         <button type="button" class="btn mini ghost icon-text" id="btn-export-csv" data-settings-scope="data">${uiIcon('download')}<span>导出 CSV</span></button>
@@ -1076,7 +1076,7 @@ function renderSettings() {
       </div>
     </div>
     <div class="set-row">
-      <div><div class="sr-t">工作日</div><div class="sr-d">勾选每周的工作日；非工作日创建的任务按默认 18:00 截止</div></div>
+      <div><div class="sr-t">工作日</div><div class="sr-d">勾选每周的工作日；非工作日创建的待办按默认 18:00 截止</div></div>
       <div class="seg wh-days" id="wh-days" role="group" aria-label="工作日">
         ${['日','一','二','三','四','五','六'].map((n, i) => {
           const on = !s.workHours || !Array.isArray(s.workHours.days) || s.workHours.days.includes(i);
@@ -1099,7 +1099,7 @@ function renderSettings() {
   <section class="set-group" id="settings-assistant" tabindex="-1" aria-labelledby="settings-assistant-title">
     <h3 class="set-group-title" id="settings-assistant-title">助手接入</h3>
     <div class="set-row">
-      <div><div class="sr-t">AI 助手引擎</div><div class="sr-d">本地助手无需配置；真实模型负责理解意图，任务操作仍由本地执行</div></div>
+      <div><div class="sr-t">AI 助手引擎</div><div class="sr-d">本地助手无需配置；真实模型负责理解意图，待办操作仍由本地执行</div></div>
       <div class="seg" id="ai-stage-seg" role="radiogroup" aria-label="AI 助手引擎">
         <button type="button" role="radio" aria-checked="${s.aiStage === 'mock'}" class="seg-it ${s.aiStage === 'mock' ? 'active' : ''}" data-stage="mock" data-settings-scope="ai">本地助手</button>
         <button type="button" role="radio" aria-checked="${s.aiStage === 'llm'}" class="seg-it ${s.aiStage === 'llm' ? 'active' : ''}" data-stage="llm" data-settings-scope="ai">真实模型</button>
@@ -1136,7 +1136,7 @@ function renderSettings() {
       <button type="button" class="btn mini icon-text" id="btn-ai-save" data-settings-scope="ai">${uiIcon('save')}<span>保存 AI 配置</span></button>
     </div>
     <div class="set-row mcp-row">
-      <div><div class="sr-t">MCP 服务（供其他 AI agent 调用）</div><div class="sr-d" id="mcp-desc">开启后，本机其他 AI agent 可经 MCP 读写任务、备忘录、日计划与报告，共 ${mcpStatus && mcpStatus.toolCount ? mcpStatus.toolCount : 32} 个工具。只监听 127.0.0.1 并校验 token，删除等破坏性操作仍需二次确认。内容会经对方 agent 离开本机，请只连接你信任的客户端。</div></div>
+      <div><div class="sr-t">MCP 服务（供其他 AI agent 调用）</div><div class="sr-d" id="mcp-desc">开启后，本机其他 AI agent 可经 MCP 读写待办、备忘录、日计划与报告，共 ${mcpStatus && mcpStatus.toolCount ? mcpStatus.toolCount : 32} 个工具。只监听 127.0.0.1 并校验 token，删除等破坏性操作仍需二次确认。内容会经对方 agent 离开本机，请只连接你信任的客户端。</div></div>
       <button type="button" class="switch ${s.mcpEnabled ? 'on' : ''}" id="mcp-enabled" role="switch" aria-checked="${!!s.mcpEnabled}" aria-label="MCP 服务" aria-describedby="mcp-desc" data-settings-scope="mcp"></button>
     </div>
     <div class="set-row">
@@ -1160,18 +1160,18 @@ function renderSettings() {
     <h3 class="set-group-title" id="settings-shortcuts-title">快捷键</h3>
     <p class="set-group-intro">全局有效。聚焦输入框后，直接按下新的组合键。</p>
     ${shortcutRow('sc-ai', '唤起助手输入框', s.shortcuts && s.shortcuts.ai || 'CommandOrControl+J')}
-    ${shortcutRow('sc-newTask', '新建任务', s.shortcuts && s.shortcuts.newTask || 'CommandOrControl+N')}
+    ${shortcutRow('sc-newTask', '新建待办', s.shortcuts && s.shortcuts.newTask || 'CommandOrControl+N')}
     ${shortcutRow('sc-today', '打开今日视图', s.shortcuts && s.shortcuts.today || 'CommandOrControl+1')}
   </section>
   <section class="set-group danger-zone" id="settings-danger" tabindex="-1" aria-labelledby="settings-danger-title">
     <h3 class="set-group-title" id="settings-danger-title">危险操作</h3>
     <div class="set-row">
-      <div><div class="sr-t">重置演示任务</div><div class="sr-d">用初始演示任务替换当前全部任务，备忘录不受影响</div></div>
-      <button type="button" class="btn mini danger icon-text" id="btn-reset">${uiIcon('refresh')}<span>重置任务</span></button>
+      <div><div class="sr-t">重置演示待办</div><div class="sr-d">用初始演示待办替换当前全部待办，备忘录不受影响</div></div>
+      <button type="button" class="btn mini danger icon-text" id="btn-reset">${uiIcon('refresh')}<span>重置待办</span></button>
     </div>
     <div class="set-row">
-      <div><div class="sr-t">清空全部任务</div><div class="sr-d">删除所有任务（含已完成与归档），备忘录不受影响</div></div>
-      <button type="button" class="btn mini danger icon-text" id="btn-clear-all">${uiIcon('trash')}<span>清空任务</span></button>
+      <div><div class="sr-t">清空全部待办</div><div class="sr-d">删除所有待办（含已完成与归档），备忘录不受影响</div></div>
+      <button type="button" class="btn mini danger icon-text" id="btn-clear-all">${uiIcon('trash')}<span>清空待办</span></button>
     </div>
   </section>`;
 
@@ -1633,24 +1633,24 @@ function bindSettingsEvents() {
         try {
           if (taskList.length) imported = (await window.api.tasks.import(taskList)) || [];
         } catch (error) {
-          toast(`任务导入失败：${error.message}`, 4000, null, 'err');
+          toast(`待办导入失败：${error.message}`, 4000, null, 'err');
           return;
         }
         try {
           if (memoList.length) importedMemos = (await window.api.memos.import(memoList)) || [];
         } catch (error) {
-          const partial = imported.length ? `已导入 ${imported.length} 条任务，但` : '';
+          const partial = imported.length ? `已导入 ${imported.length} 条待办，但` : '';
           toast(`${partial}备忘录导入失败：${error.message}`, 5000, null, imported.length ? 'warn' : 'err');
-          if (imported.length) await refreshTasksAfterMutation('任务已导入，但列表刷新失败');
+          if (imported.length) await refreshTasksAfterMutation('待办已导入，但列表刷新失败');
           return;
         }
 
         const parts = [];
-        if (imported.length) parts.push(`${imported.length} 条任务`);
+        if (imported.length) parts.push(`${imported.length} 条待办`);
         if (importedMemos.length) parts.push(`${importedMemos.length} 条备忘录`);
         toast(parts.length ? `已导入 ${parts.join('、')}` : '没有可导入的新内容', 3500, null, parts.length ? 'ok' : 'warn');
         await Promise.all([
-          imported.length ? refreshTasksAfterMutation('任务已导入，但列表刷新失败') : Promise.resolve(),
+          imported.length ? refreshTasksAfterMutation('待办已导入，但列表刷新失败') : Promise.resolve(),
           importedMemos.length ? refreshMemosAfterMutation('备忘录已导入，但列表刷新失败') : Promise.resolve()
         ]);
       }, '导入失败，请检查文件后重试', 'data');
@@ -1771,20 +1771,20 @@ function bindSettingsEvents() {
   });
   bindRadioGroupKeyboard($('#theme-seg'));
   $('#btn-reset').addEventListener('click', () => {
-    confirmDialog('确定用初始演示任务替换当前全部任务吗？现有任务将被覆盖，备忘录不受影响。', async () => {
+    confirmDialog('确定用初始演示待办替换当前全部待办吗？现有待办将被覆盖，备忘录不受影响。', async () => {
       tasks = await window.api.tasks.reset();
       renderAll();
-      toast('任务已重置为演示数据', 3000, null, 'ok');
+      toast('待办已重置为演示数据', 3000, null, 'ok');
       return { focusTarget: '#btn-reset' };
     }, '重置');
   });
   $('#btn-clear-all').addEventListener('click', async () => {
-    confirmDialog('确定要清空全部任务吗？此操作不可恢复，备忘录不受影响。', async () => {
+    confirmDialog('确定要清空全部待办吗？此操作不可恢复，备忘录不受影响。', async () => {
       tasks = await window.api.tasks.clearAll();
       renderAll();
-      toast('已清空全部任务', 3000, null, 'ok');
+      toast('已清空全部待办', 3000, null, 'ok');
       return { focusTarget: '#btn-clear-all' };
-    }, '清空任务');
+    }, '清空待办');
   });
 
   // 快捷键自定义：保留现有值，聚焦后直接录入新组合键。
@@ -2094,7 +2094,7 @@ function syncMemoActionBusyState() {
       else control.dataset.tooltip = memoActionLabel;
     } else if (!memoActionBusy) {
       const label = control.querySelector('span:last-child');
-      if (label) label.textContent = '转为任务';
+      if (label) label.textContent = '转为待办';
       else if (control.id === 'memo-pin') {
         const memo = currentMemo();
         control.dataset.tooltip = memo && memo.pinned ? '取消置顶' : '置顶';
@@ -2369,7 +2369,7 @@ async function reloadRestoredWorkspace(result, label, focusTarget) {
   }
   renderAll();
 
-  toast(`${label}（${result.count} 条任务、${result.memoCount || 0} 条备忘录）`, 3500, null, 'ok');
+  toast(`${label}（${result.count} 条待办、${result.memoCount || 0} 条备忘录）`, 3500, null, 'ok');
   if (dataLoadErrors.tasks || dataLoadErrors.memos) {
     toast('数据已经恢复，但界面未完整刷新，请使用页面中的重试按钮', 5000, null, 'warn');
   }
@@ -2505,7 +2505,7 @@ function openModal(task) {
     selector: task ? `.task-row[data-id="${task.id}"] .task-title-btn` : (active && active.id ? `#${active.id}` : '#btn-new')
   };
   editingTask = task || null;
-  $('#modal-title').textContent = task ? '编辑任务' : '新建任务';
+  $('#modal-title').textContent = task ? '编辑待办' : '新建待办';
   $('#m-title').value = task ? task.title : '';
   $('#m-desc').value = task ? task.desc || '' : '';
   $('#m-status').value = task ? task.status : 'todo';
@@ -2636,7 +2636,7 @@ async function saveModal(event) {
   if (modalSaving) return;
   const title = $('#m-title').value.trim();
   if (!title) {
-    setTitleError('请输入任务标题');
+    setTitleError('请输入待办标题');
     $('#m-title').focus();
     return;
   }
@@ -2646,7 +2646,7 @@ async function saveModal(event) {
   const dueDate = $('#m-due-date').value;
   const dueTime = $('#m-due-time').value || '18:00';
   const due = dueDate ? `${dueDate} ${dueTime}` : null;
-  // 优先级/标签/项目/子任务等字段已从界面裁剪；applyTaskPatch 为合并语义，此处省略不会清空既有数据
+  // 优先级/标签/项目/子待办等字段已从界面裁剪；applyTaskPatch 为合并语义，此处省略不会清空既有数据
   const data = {
     title,
     desc: $('#m-desc').value.trim(),
@@ -2669,7 +2669,7 @@ async function saveModal(event) {
     }
   } catch (err) {
     console.error('[task-modal] save failed:', err);
-    setModalError('保存失败，请稍后重试。任务内容仍保留在窗口中。');
+    setModalError('保存失败，请稍后重试。待办内容仍保留在窗口中。');
     return;
   } finally {
     setModalBusy(false);
@@ -2678,14 +2678,14 @@ async function saveModal(event) {
   restoreModalFocus();
   const nextText = completion && completion.next ? ` · 已安排下一次（${completion.next.due}）` : '';
   toast(`${wasEditing ? '已保存' : '已创建'}「${title}」${nextText}`, nextText ? 5000 : 3000, null, 'ok');
-  await refreshTasksAfterMutation(`任务已${wasEditing ? '保存' : '创建'}，但列表刷新失败`);
+  await refreshTasksAfterMutation(`待办已${wasEditing ? '保存' : '创建'}，但列表刷新失败`);
 }
 
 async function deleteEditingTask() {
   if (!editingTask || modalSaving) return;
   const id = editingTask.id;
   const title = editingTask.title;
-  confirmDialog(`确定删除任务「${title}」吗？删除后可以在回收站恢复。`, async () => {
+  confirmDialog(`确定删除待办「${title}」吗？删除后可以在回收站恢复。`, async () => {
     setModalError('');
     setModalBusy(true, 'delete');
     try {
@@ -2700,10 +2700,10 @@ async function deleteEditingTask() {
       run: async () => {
         await window.api.tasks.restore(id);
         toast('已恢复');
-        await refreshTasksAfterMutation('任务已恢复，但列表刷新失败');
+        await refreshTasksAfterMutation('待办已恢复，但列表刷新失败');
       }
     }]);
-    await refreshTasksAfterMutation('任务已删除，但列表刷新失败');
+    await refreshTasksAfterMutation('待办已删除，但列表刷新失败');
     return { focusTarget: '#sidebar-new' };
   }, '删除');
 }
@@ -2724,7 +2724,7 @@ async function archiveEditingTask() {
     setModalBusy(false);
   }
   if (error) {
-    setModalError('归档失败，请稍后重试。任务内容仍保留在窗口中。');
+    setModalError('归档失败，请稍后重试。待办内容仍保留在窗口中。');
     $('#m-archive').focus({ preventScroll: true });
     return;
   }
@@ -2735,10 +2735,10 @@ async function archiveEditingTask() {
     run: async () => {
       await window.api.tasks.unarchive(id);
       toast('已恢复');
-      await refreshTasksAfterMutation('任务已恢复，但列表刷新失败');
+      await refreshTasksAfterMutation('待办已恢复，但列表刷新失败');
     }
   }]);
-  await refreshTasksAfterMutation('任务已归档，但列表刷新失败');
+  await refreshTasksAfterMutation('待办已归档，但列表刷新失败');
 }
 
 async function unarchiveEditingTask() {
@@ -2756,14 +2756,14 @@ async function unarchiveEditingTask() {
     setModalBusy(false);
   }
   if (error) {
-    setModalError('恢复失败，请稍后重试。任务内容仍保留在窗口中。');
+    setModalError('恢复失败，请稍后重试。待办内容仍保留在窗口中。');
     $('#m-unarchive').focus({ preventScroll: true });
     return;
   }
   closeModal(false);
   restoreModalFocus();
   toast('已恢复为待办');
-  await refreshTasksAfterMutation('任务已恢复，但列表刷新失败');
+  await refreshTasksAfterMutation('待办已恢复，但列表刷新失败');
 }
 
 /* ---------- AI 对话 ---------- */
@@ -2917,14 +2917,14 @@ function opCard(result) {
     archive: '已归档',
     split: '已拆分',
     update: '已更新',
-    child: '已添加子任务',
+    child: '已添加子待办',
     postpone: '已顺延',
     restore: '已恢复',
     memo_create: '已记录',
     memo_delete: '已删除备忘录',
     memo_pin: result.memo && result.memo.pinned ? '已置顶' : '已取消置顶',
-    memo_to_task: '已转为任务',
-    memo_split: '已拆成任务',
+    memo_to_task: '已转为待办',
+    memo_split: '已拆成待办',
     plan: `已完成 ${Array.isArray(result.operations) ? result.operations.length : 0} 项操作`
   };
   card.innerHTML = `<div class="op-title">${titles[result.type] || '操作'}</div>`;
@@ -2960,7 +2960,7 @@ function reportCard(result) {
   const counts = result.evidenceCounts || { facts: 0, analysis: 0, suggestions: 0 };
   const referenced = new Set(report && Array.isArray(report.referencedSourceIds) ? report.referencedSourceIds : []);
   const sources = Array.isArray(result.sources) ? result.sources : [];
-  const sourceLabels = { task: '任务', worklog: '记录', memo: '备忘', plan: '计划', focus: '专注', review: '复盘' };
+  const sourceLabels = { task: '待办', worklog: '记录', memo: '备忘', plan: '计划', focus: '专注', review: '复盘' };
 
   const head = document.createElement('div');
   head.className = 'report-agent-head';
@@ -3186,7 +3186,7 @@ function setAiContext(type, detail) {
     clarify: '继续补充刚才缺少的信息…',
     report: '例如：给老板看，突出项目进展，压缩成五条…'
   };
-  input.placeholder = placeholders[type] || '描述任务，或继续补充…';
+  input.placeholder = placeholders[type] || '描述待办，或继续补充…';
 }
 
 function nextAiRequestId() {
@@ -3325,19 +3325,19 @@ function openAiSettings() {
 }
 
 function assistantStatusSummary() {
-  if (dataLoadErrors.tasks) return '任务数据暂时无法读取，恢复后我会同步最新工作状态。';
+  if (dataLoadErrors.tasks) return '待办数据暂时无法读取，恢复后我会同步最新工作状态。';
   const active = tasks.filter((task) => !task._deleted && task.status !== 'done' && task.status !== 'archived');
   const byDue = (a, b) => String(a.due || '').localeCompare(String(b.due || ''));
   const overdue = active.filter((task) => isOverdue(task.due, task.status)).sort(byDue);
   const dueToday = active.filter((task) => isToday(task.due)).sort(byDue);
-  if (overdue.length) return `当前有 ${overdue.length} 项逾期任务，建议先处理「${overdue[0].title}」。`;
-  if (dueToday.length) return `今天还有 ${dueToday.length} 项任务，下一项是「${dueToday[0].title}」。`;
-  if (active.length) return `当前有 ${active.length} 项待办，今天没有到期任务。`;
-  return '当前没有待办任务。';
+  if (overdue.length) return `当前有 ${overdue.length} 项逾期待办，建议先处理「${overdue[0].title}」。`;
+  if (dueToday.length) return `今天还有 ${dueToday.length} 项待办，下一项是「${dueToday[0].title}」。`;
+  if (active.length) return `当前有 ${active.length} 项待办，今天没有到期待办。`;
+  return '当前没有待办待办。';
 }
 
 function clearAssistantConversation() {
-  confirmDialog('清空当前对话吗？任务和备忘录不会受影响。', async () => {
+  confirmDialog('清空当前对话吗？待办和备忘录不会受影响。', async () => {
     await window.api.chat.clear();
     clearTurnActions();
     setAiContext(null);
@@ -3430,7 +3430,7 @@ function appendAssistantTurnControls(container, result, retry, draft) {
     candidateItems.push({ label: '取消操作', kind: 'quiet', run: () => sendPrompt('取消') });
     const choices = turnActions(
       candidateItems,
-      result.candidates.some((candidate) => candidate.entityType === 'memo') ? '选择备忘录' : '选择任务',
+      result.candidates.some((candidate) => candidate.entityType === 'memo') ? '选择备忘录' : '选择待办',
       'candidate-actions'
     );
     container.appendChild(choices);
@@ -3513,7 +3513,7 @@ async function runAiTurn(request, retry, options) {
       pending.classList.remove('pending', 'error');
       settleAiReasoningBlock(pending);
       pending.querySelector('.msg-text').textContent = result.message;
-      // Agent 自主多步执行轨迹：查询任务 → 开始任务
+      // Agent 自主多步执行轨迹：查询待办 → 开始待办
       if (result.agentTrace && Array.isArray(result.agentSteps) && result.agentSteps.length > 1) {
         const trace = document.createElement('div');
         trace.className = 'msg-agent-trace';
@@ -3555,7 +3555,7 @@ async function runAiTurn(request, retry, options) {
       await refreshTasks();
     } catch (e) {
       console.error('[assistant] task refresh failed:', e);
-      toast('操作已完成，但任务列表没有刷新。请稍后重新打开当前视图。', 5000, null, 'warn');
+      toast('操作已完成，但待办列表没有刷新。请稍后重新打开当前视图。', 5000, null, 'warn');
     }
   } finally {
     if (activeAiRequest && activeAiRequest.id === requestId) activeAiRequest = null;
@@ -3720,7 +3720,7 @@ async function openReminderTask(data) {
   if (!Number.isFinite(id)) return false;
   const taskMask = $('#modal-mask');
   if (taskMask && !taskMask.classList.contains('hidden') && isTaskModalDirty()) {
-    toast('请先保存或放弃当前任务的修改', 4500, null, 'warn');
+    toast('请先保存或放弃当前待办的修改', 4500, null, 'warn');
     return true;
   }
   let task = tasks.find((item) => item.id === id);
@@ -3729,7 +3729,7 @@ async function openReminderTask(data) {
     task = tasks.find((item) => item.id === id);
   }
   if (!task) {
-    toast('这项任务已不存在或已被删除', 4000, null, 'warn');
+    toast('这项待办已不存在或已被删除', 4000, null, 'warn');
     return true;
   }
   switchView('list');
@@ -3773,7 +3773,7 @@ function bindEvents() {
     window.api.window.toggleMaximize();
   });
 
-  // 任务列表点击（事件委托）
+  // 待办列表点击（事件委托）
   $('#today-list').addEventListener('click', onTaskClick);
   $('#tasks-list').addEventListener('click', onTaskClick);
   $('#tasks-list').addEventListener('keydown', onTaskReorderKeyDown);
@@ -3904,7 +3904,7 @@ function bindEvents() {
     if (!release) return;
     try {
       if ((await saveMemoNow()) === false) return;
-      setMemoSaveState('saving', '创建任务中…');
+      setMemoSaveState('saving', '创建待办中…');
       const memo = currentMemo();
       if (!memo) return;
       const converted = await window.api.memos.convert(memo.id);
@@ -3912,14 +3912,14 @@ function bindEvents() {
       memos = await window.api.memos.getAll();
       selectedMemoId = memos.length ? memos[0].id : null;
       renderMemos();
-      toast('已转为任务，原备忘录已移入回收站', 5000, [{ label: '撤销', run: async () => {
+      toast('已转为待办，原备忘录已移入回收站', 5000, [{ label: '撤销', run: async () => {
         await window.api.ai.undo({ action: 'restoreAgentTransaction', transactionId: converted.transactionId });
         await refreshTasks(); await refreshMemos();
       } }], 'ok');
-      toast(`已创建任务「${task.title}」`, 3000, null, 'ok');
-      await refreshTasksAfterMutation('任务已创建，但列表刷新失败');
+      toast(`已创建待办「${task.title}」`, 3000, null, 'ok');
+      await refreshTasksAfterMutation('待办已创建，但列表刷新失败');
     } catch (error) {
-      toast(`创建任务失败：${error.message}`, 3000, null, 'err');
+      toast(`创建待办失败：${error.message}`, 3000, null, 'err');
     } finally {
       release();
     }
@@ -4003,7 +4003,7 @@ function bindEvents() {
     if (input.value.trim() === raw) input.value = '';
     resetQuickPreview();
     toast(`已创建「${createdTitle}」${createdDue ? ' · ' + createdDue : ''}`, 3000, null, 'ok');
-    await refreshTasksAfterMutation('任务已创建，但列表刷新失败');
+    await refreshTasksAfterMutation('待办已创建，但列表刷新失败');
     input.focus();
   }
   $('#quick-input').addEventListener('input', (e) => scheduleQuickPreview(e.target.value));
@@ -4015,7 +4015,7 @@ function bindEvents() {
   $('#btn-quick-add').addEventListener('click', createQuickTask);
   $('#btn-new').addEventListener('click', () => openModal(null));
 
-  // 任务列表拖拽排序
+  // 待办列表拖拽排序
   $('#tasks-list').addEventListener('dragstart', (e) => {
     const row = e.target.closest('.task-row');
     if (!row) return;
@@ -4068,13 +4068,13 @@ function bindEvents() {
     if (fromIdx < toIdx) toIdx--;
     rows.splice(toIdx, 0, parseInt(dragId, 10));
     const movedRow = document.querySelector(`#tasks-list .task-row[data-id="${dragId}"]`);
-    await commitTaskOrder(rows, movedRow, '已调整任务顺序', '顺序已保存，但列表刷新失败');
+    await commitTaskOrder(rows, movedRow, '已调整待办顺序', '顺序已保存，但列表刷新失败');
   });
 
   // 回收站
   $('#trash-empty').addEventListener('click', () => {
     const parts = [];
-    if (trashList.length) parts.push(`${trashList.length} 条任务`);
+    if (trashList.length) parts.push(`${trashList.length} 条待办`);
     if (deletedMemos.length) parts.push(`${deletedMemos.length} 条备忘录`);
     const summary = parts.join('、') || '全部内容';
     confirmDialog(`确定永久删除回收站中的 ${summary}吗？此操作不可恢复。`, async () => {
@@ -4239,7 +4239,7 @@ function bindEvents() {
   window.api.on('app:open-task', (data) => {
     openReminderTask(data).catch((error) => {
       console.error('[reminder] open task failed:', error);
-      toast('暂时无法打开提醒任务，请稍后重试', 4500, null, 'err');
+      toast('暂时无法打开提醒待办，请稍后重试', 4500, null, 'err');
     });
   });
   window.api.on('app:reminder', (data) => {
@@ -4249,9 +4249,9 @@ function bindEvents() {
       run: () => openReminderTask(data)
     }], 'warn');
   });
-  // 任务对话小窗、MCP 等外部入口修改任务后，主窗口同步刷新列表与编辑弹窗
+  // 待办对话小窗、MCP 等外部入口修改待办后，主窗口同步刷新列表与编辑弹窗
   window.api.on('tasks:changed', async () => {
-    await refreshTasksAfterMutation('任务已在其他入口修改，但列表刷新失败');
+    await refreshTasksAfterMutation('待办已在其他入口修改，但列表刷新失败');
     if (editingTask) refreshOpenTaskModal(tasks.find((item) => item.id === editingTask.id));
   });
   // MCP 等外部入口修改备忘录后同步刷新，避免主窗口停留在旧列表
@@ -4327,7 +4327,7 @@ async function loadTrash() {
   }
   renderNavBadges();
   if (!trashList.length && !deletedMemos.length) {
-    list.innerHTML = `<div class="empty compact"><div class="big">${uiIcon('trash')}</div><div class="empty-title">回收站是空的</div><p class="empty-hint">删除的任务和备忘录会显示在这里，并可随时恢复。</p></div>`;
+    list.innerHTML = `<div class="empty compact"><div class="big">${uiIcon('trash')}</div><div class="empty-title">回收站是空的</div><p class="empty-hint">删除的待办和备忘录会显示在这里，并可随时恢复。</p></div>`;
     $('#trash-empty').classList.add('hidden');
     $('#trash-sub').textContent = '回收站为空 · 删除的内容可从这里恢复';
     list.setAttribute('aria-busy', 'false');
@@ -4335,7 +4335,7 @@ async function loadTrash() {
   }
   const total = trashList.length + deletedMemos.length;
   const parts = [];
-  if (trashList.length) parts.push(`${trashList.length} 条任务`);
+  if (trashList.length) parts.push(`${trashList.length} 条待办`);
   if (deletedMemos.length) parts.push(`${deletedMemos.length} 条备忘录`);
   $('#trash-sub').textContent = `${total} 项内容 · ${parts.join('、')}`;
   $('#trash-empty').classList.remove('hidden');
@@ -4343,12 +4343,12 @@ async function loadTrash() {
   const taskRows = trashList.map((t) => `
     <div class="trash-row" role="listitem" data-id="${t.id}">
       <div class="trash-main">
-        <div class="trash-heading"><span class="trash-title">${esc(t.title)}</span><span class="trash-kind task">${uiIcon('tasks')}<span>任务</span></span></div>
+        <div class="trash-heading"><span class="trash-title">${esc(t.title)}</span><span class="trash-kind task">${uiIcon('tasks')}<span>待办</span></span></div>
         <span class="trash-time">${esc(trashDeletedTime(t))}</span>
       </div>
       <div class="trash-actions">
-        <button type="button" class="btn mini trash-restore icon-text" data-restore-task="${t.id}" aria-label="恢复任务「${esc(t.title)}」">${uiIcon('undo')}<span>恢复</span></button>
-        <button type="button" class="btn mini danger icon-text" data-purge-task="${t.id}" aria-label="永久删除任务「${esc(t.title)}」">${uiIcon('trash')}<span>永久删除</span></button>
+        <button type="button" class="btn mini trash-restore icon-text" data-restore-task="${t.id}" aria-label="恢复待办「${esc(t.title)}」">${uiIcon('undo')}<span>恢复</span></button>
+        <button type="button" class="btn mini danger icon-text" data-purge-task="${t.id}" aria-label="永久删除待办「${esc(t.title)}」">${uiIcon('trash')}<span>永久删除</span></button>
       </div>
     </div>`).join('');
   const memoRows = deletedMemos.map((memo) => `
@@ -4374,12 +4374,12 @@ async function loadTrash() {
       setButtonContent(b, '恢复中…');
       try {
         await window.api.tasks.restore(id);
-        toast('已恢复任务', 2500, null, 'ok');
-        await refreshTasksAfterMutation('任务已恢复，但列表刷新失败');
+        toast('已恢复待办', 2500, null, 'ok');
+        await refreshTasksAfterMutation('待办已恢复，但列表刷新失败');
         await loadTrash();
         focusTrashAfterMutation(rowIndex);
       } catch (error) {
-        toast('任务恢复失败，请重试', 3500, null, 'err');
+        toast('待办恢复失败，请重试', 3500, null, 'err');
         rowButtons.forEach((button) => { button.disabled = false; });
         b.setAttribute('aria-busy', 'false');
         setButtonContent(b, '恢复', 'undo');
@@ -4413,9 +4413,9 @@ async function loadTrash() {
       const id = parseInt(button.dataset.purgeTask, 10);
       const task = trashList.find((item) => item.id === id);
       const rowIndex = Array.from(list.children).indexOf(button.closest('.trash-row'));
-      confirmDialog(`确定永久删除任务「${task ? task.title : '未命名任务'}」吗？此操作不可恢复。`, async () => {
+      confirmDialog(`确定永久删除待办「${task ? task.title : '未命名待办'}」吗？此操作不可恢复。`, async () => {
         await window.api.tasks.purge(id);
-        toast('任务已永久删除', 2500, null, 'ok');
+        toast('待办已永久删除', 2500, null, 'ok');
         await loadTrash();
         focusTrashAfterMutation(rowIndex);
       }, '永久删除');
@@ -4448,7 +4448,7 @@ async function onTaskClick(e) {
       taskId: id,
       control: postponeBtn,
       operation: () => postponeTask(id, days),
-      errorMessage: '任务顺延失败，请重试',
+      errorMessage: '待办顺延失败，请重试',
       previousIndex: Math.max(0, currentTaskRows().indexOf(row))
     });
     return;
@@ -4471,13 +4471,13 @@ async function onTaskClick(e) {
   if (!row) return;
   const t = tasks.find((x) => x.id === parseInt(row.dataset.id, 10));
   if (!t) return;
-  // 勾选：完成任务 / 重新打开
+  // 勾选：完成待办 / 重新打开
   if (e.target.closest('.task-check')) {
     await runTaskRowMutation({
       taskId: t.id,
       control: e.target.closest('.task-check'),
       operation: () => toggleDone(t),
-      errorMessage: t.status === 'done' ? '任务重新打开失败，请重试' : '任务完成失败，请重试',
+      errorMessage: t.status === 'done' ? '待办重新打开失败，请重试' : '待办完成失败，请重试',
       previousIndex: Math.max(0, currentTaskRows().indexOf(row)),
       focusSelector: '.task-check'
     });
@@ -4488,7 +4488,7 @@ async function onTaskClick(e) {
       taskId: t.id,
       control: e.target,
       operation: () => cycleState(t),
-      errorMessage: '任务状态更新失败，请重试',
+      errorMessage: '待办状态更新失败，请重试',
       previousIndex: Math.max(0, currentTaskRows().indexOf(row)),
       focusSelector: '.statectl'
     });
@@ -4501,7 +4501,7 @@ async function onTaskClick(e) {
   }
 }
 
-/* 复制任务 */
+/* 复制待办 */
 async function duplicateTask(t) {
   const copy = await window.api.tasks.create({
     title: t.title + '（副本）',
@@ -4516,7 +4516,7 @@ async function duplicateTask(t) {
     children: t.children
   });
   toast(`已复制为「${copy.title}」`);
-  await refreshTasksAfterMutation('任务已复制，但列表刷新失败');
+  await refreshTasksAfterMutation('待办已复制，但列表刷新失败');
 }
 
 /* 归档/恢复/删除（带撤销） */
@@ -4527,16 +4527,16 @@ async function archiveTaskById(id, title) {
     run: async () => {
       await window.api.tasks.unarchive(id);
       toast('已恢复');
-      await refreshTasksAfterMutation('任务已恢复，但列表刷新失败');
+      await refreshTasksAfterMutation('待办已恢复，但列表刷新失败');
     }
   }]);
-  await refreshTasksAfterMutation('任务已归档，但列表刷新失败');
+  await refreshTasksAfterMutation('待办已归档，但列表刷新失败');
 }
 
 async function unarchiveTaskById(id) {
   await window.api.tasks.unarchive(id);
   toast('已恢复为待办');
-  await refreshTasksAfterMutation('任务已恢复，但列表刷新失败');
+  await refreshTasksAfterMutation('待办已恢复，但列表刷新失败');
 }
 
 async function deleteTaskById(id, title) {
@@ -4546,10 +4546,10 @@ async function deleteTaskById(id, title) {
     run: async () => {
       await window.api.tasks.restore(id);
       toast('已恢复');
-      await refreshTasksAfterMutation('任务已恢复，但列表刷新失败');
+      await refreshTasksAfterMutation('待办已恢复，但列表刷新失败');
     }
   }]);
-  await refreshTasksAfterMutation('任务已删除，但列表刷新失败');
+  await refreshTasksAfterMutation('待办已删除，但列表刷新失败');
 }
 
 function closeTaskMenus(restoreFocus) {
@@ -4669,7 +4669,7 @@ async function runTaskRowMutation(options) {
     succeeded = true;
   } catch (error) {
     console.error('[task-row] operation failed:', error);
-    toast(options.errorMessage || '任务操作失败，请重试', 4000, null, 'err');
+    toast(options.errorMessage || '待办操作失败，请重试', 4000, null, 'err');
   } finally {
     taskMutationLocks.delete(taskId);
     setTaskRowMutationState(taskId, false, options.control);
@@ -4698,7 +4698,7 @@ async function runTaskMenuAction(action, task, row) {
       else if (action === 'unarchive') await unarchiveTaskById(task.id);
       else if (action === 'delete') await deleteTaskById(task.id, task.title);
     },
-    errorMessage: '任务操作失败，请稍后重试',
+    errorMessage: '待办操作失败，请稍后重试',
     previousIndex
   });
 }
@@ -4707,10 +4707,10 @@ async function toggleDone(t) {
   if (t.status === 'done') {
     await window.api.tasks.update(t.id, { status: 'todo' });
     toast(`已重新打开「${t.title}」`);
-    await refreshTasksAfterMutation('任务已重新打开，但列表刷新失败');
+    await refreshTasksAfterMutation('待办已重新打开，但列表刷新失败');
     return;
   }
-  // 使用 completeTask：重复任务自动生成下一次
+  // 使用 completeTask：重复待办自动生成下一次
   const res = await window.api.tasks.complete(t.id);
   const message = res.next
     ? `「${t.title}」已完成，已自动安排下一次（${res.next.due}）`
@@ -4722,7 +4722,7 @@ async function toggleDone(t) {
     row.classList.add('just-done');
     await motionDelay(MOTION_MS.base);
   }
-  await refreshTasksAfterMutation('任务已完成，但列表刷新失败');
+  await refreshTasksAfterMutation('待办已完成，但列表刷新失败');
 }
 
 async function postponeTask(id, days) {
@@ -4730,7 +4730,7 @@ async function postponeTask(id, days) {
   if (!t) return;
   await window.api.tasks.postpone(id, days);
   toast(`「${t.title}」已顺延${days === 1 ? '到明天' : '一周'}`);
-  await refreshTasksAfterMutation('任务已顺延，但列表刷新失败');
+  await refreshTasksAfterMutation('待办已顺延，但列表刷新失败');
 }
 
 async function cycleState(t) {
@@ -4738,7 +4738,7 @@ async function cycleState(t) {
   if (next === 'done') await toggleDone(t);
   else {
     await window.api.tasks.update(t.id, { status: next });
-    await refreshTasksAfterMutation('任务状态已更新，但列表刷新失败');
+    await refreshTasksAfterMutation('待办状态已更新，但列表刷新失败');
   }
 }
 

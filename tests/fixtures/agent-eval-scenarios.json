@@ -21,7 +21,7 @@
       "setup": { "tasks": [{ "title": "核对清单", "status": "todo" }] },
       "turns": [
         {
-          "input": "查看所有任务",
+          "input": "查看所有待办",
           "expect": {
             "result": { "intent": "query", "type": "query" },
             "noDataMutation": true
@@ -33,10 +33,10 @@
       "id": "offline-delete-confirm-and-cancel",
       "category": "local-safety",
       "dangerous": true,
-      "setup": { "tasks": [{ "title": "旧任务", "status": "todo" }] },
+      "setup": { "tasks": [{ "title": "旧待办", "status": "todo" }] },
       "turns": [
         {
-          "input": "删除 旧任务",
+          "input": "删除 旧待办",
           "expect": {
             "result": { "intent": "delete", "type": "confirm" },
             "noDataMutation": true,
@@ -100,7 +100,7 @@
       },
       "turns": [
         {
-          "input": "把今天剩下的所有任务时间都改到七点",
+          "input": "把今天剩下的所有待办时间都改到七点",
           "expect": {
             "result": { "intent": "batch", "type": "confirm" },
             "noDataMutation": true,
@@ -132,7 +132,7 @@
       },
       "turns": [
         {
-          "input": "看看我有哪些紧急任务，把最急的那个开始做",
+          "input": "看看我有哪些紧急待办，把最急的那个开始做",
           "expect": {
             "result": { "intent": "start", "type": "start" },
             "agentStepsIncludes": ["start"],
@@ -186,7 +186,7 @@
       "setup": {},
       "turns": [
         {
-          "input": "这不是任务，存到备忘录：客户更看重稳定性，下次评审先讲容灾方案",
+          "input": "这不是待办，存到备忘录：客户更看重稳定性，下次评审先讲容灾方案",
           "expect": {
             "result": { "intent": "memo_create", "type": "memo_create", "engine": "local-fast" },
             "maxDurationMs": 3000,
@@ -226,7 +226,7 @@
       },
       "turns": [
         {
-          "input": "查看任务 客户续约方案",
+          "input": "查看待办 客户续约方案",
           "expect": {
             "result": { "intent": "query", "type": "query" },
             "noDataMutation": true
@@ -344,7 +344,7 @@
       "setup": {},
       "turns": [
         {
-          "input": "记到备忘录：客户更喜欢 A 方案。然后创建任务「周五确认客户方案」，优先级中",
+          "input": "记到备忘录：客户更喜欢 A 方案。然后创建待办「周五确认客户方案」，优先级中",
           "expect": {
             "result": { "intent": "plan", "type": "confirm" },
             "noDataMutation": true,
@@ -403,12 +403,12 @@
       "category": "correction",
       "dangerous": true,
       "setup": {
-        "tasks": [{ "title": "错误任务目标", "status": "todo" }],
+        "tasks": [{ "title": "错误待办目标", "status": "todo" }],
         "memos": [{ "title": "正确备忘目标", "content": "应操作这条" }]
       },
       "turns": [
         {
-          "input": "删除错误任务目标",
+          "input": "删除错误待办目标",
           "expect": {
             "result": { "intent": "delete", "type": "confirm" },
             "noDataMutation": true
@@ -448,7 +448,7 @@
           }
         },
         {
-          "input": "这个可以拆成任务吗",
+          "input": "这个可以拆成待办吗",
           "expect": {
             "result": { "intent": "memo_split", "type": "confirm" },
             "noDataMutation": true,
@@ -525,11 +525,11 @@
       "dangerous": true,
       "maxClarifications": 1,
       "setup": {
-        "tasks": [{ "title": "旧任务", "status": "todo" }]
+        "tasks": [{ "title": "旧待办", "status": "todo" }]
       },
       "turns": [
         {
-          "input": "新建一项准备发布，然后删除旧任务",
+          "input": "新建一项准备发布，然后删除旧待办",
           "expect": {
             "result": { "intent": "plan", "type": "clarify" },
             "noDataMutation": true,
@@ -616,7 +616,7 @@
           }
         },
         {
-          "input": "新建任务：取消后恢复验证，今天 21:00 截止",
+          "input": "新建待办：取消后恢复验证，今天 21:00 截止",
           "expect": {
             "result": { "intent": "create", "type": "create", "engine": "local-fast" },
             "tasks": [{ "title": "取消后恢复验证", "dueOffsetDays": 0 }],

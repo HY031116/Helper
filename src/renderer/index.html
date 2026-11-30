@@ -27,7 +27,7 @@
   <div class="layout">
     <!-- 侧边导航 -->
     <nav class="sidebar" aria-label="主导航">
-      <button type="button" class="sidebar-create" id="sidebar-new" aria-label="新建任务"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-i-plus"></use></svg><span class="nav-label">新建任务</span></button>
+      <button type="button" class="sidebar-create" id="sidebar-new" aria-label="新建待办"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-i-plus"></use></svg><span class="nav-label">新建待办</span></button>
       <button type="button" class="nav-item active" data-view="today" title="今天" aria-current="page"><span class="nav-ico" aria-hidden="true"><svg class="ui-icon" focusable="false"><use href="#ui-i-today"></use></svg></span><span class="nav-label">今天</span><span class="nav-badge hidden"></span></button>
       <button type="button" class="nav-item" data-view="list" title="清单"><span class="nav-ico" aria-hidden="true"><svg class="ui-icon" focusable="false"><use href="#ui-i-tasks"></use></svg></span><span class="nav-label">清单</span><span class="nav-badge hidden"></span></button>
       <button type="button" class="nav-item" data-view="records" title="记录"><span class="nav-ico" aria-hidden="true"><svg class="ui-icon" focusable="false"><use href="#ui-i-stat"></use></svg></span><span class="nav-label">记录</span></button>
@@ -46,29 +46,29 @@
         <div class="view-body" id="today-list">
           <div class="load-state" role="status" aria-live="polite">
             <span class="load-indicator" aria-hidden="true"></span>
-            <div><strong>正在读取今日任务</strong><span>稍候即可开始工作</span></div>
+            <div><strong>正在读取今日待办</strong><span>稍候即可开始工作</span></div>
           </div>
         </div>
       </section>
 
-      <!-- 清单：任务 + 备忘录捕获箱 -->
+      <!-- 清单：待办 + 备忘录捕获箱 -->
       <section class="view memo-view" id="view-list" style="display:none">
         <div class="view-head">
           <h2>清单</h2>
           <div class="list-tabs" role="tablist" aria-label="清单分区">
-            <button type="button" class="list-tab active" id="list-tab-tasks" role="tab" aria-selected="true" aria-controls="list-tasks-panel">任务</button>
+            <button type="button" class="list-tab active" id="list-tab-tasks" role="tab" aria-selected="true" aria-controls="list-tasks-panel">待办</button>
             <button type="button" class="list-tab" id="list-tab-memos" role="tab" aria-selected="false" aria-controls="list-memos-panel">备忘录</button>
           </div>
           <span class="view-sub" id="list-sub"></span>
         </div>
-        <div id="list-tasks-panel" role="tabpanel" aria-label="任务清单">
+        <div id="list-tasks-panel" role="tabpanel" aria-label="待办清单">
           <div class="toolbar">
             <div class="task-tools">
               <div class="task-search-row">
-                <input id="search-input" type="search" aria-label="搜索任务" placeholder="搜索标题、描述、标签或项目">
+                <input id="search-input" type="search" aria-label="搜索待办" placeholder="搜索标题、描述、标签或项目">
               </div>
               <div class="quick-add">
-                <input id="quick-input" aria-label="快速添加任务" placeholder="例如：明天下午3点 交周报 #工作 紧急">
+                <input id="quick-input" aria-label="快速添加待办" placeholder="例如：明天下午3点 交周报 #工作 紧急">
                 <button type="button" class="btn" id="btn-quick-add">快速添加</button>
                 <button type="button" class="btn ghost" id="btn-new">详细创建</button>
               </div>
@@ -104,7 +104,7 @@
                       <button type="button" class="memo-tool" id="memo-pin" data-tooltip="置顶" aria-label="置顶备忘录" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-i-pin"></use></svg></button>
                       <button type="button" class="memo-tool" id="memo-copy" data-tooltip="复制" aria-label="复制备忘录"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-i-copy"></use></svg></button>
                     </div>
-                    <button type="button" class="memo-task-action" id="memo-to-task" aria-label="转为任务" data-tooltip="转为任务"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-i-external"></use></svg><span>转为任务</span></button>
+                    <button type="button" class="memo-task-action" id="memo-to-task" aria-label="转为待办" data-tooltip="转为待办"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-i-external"></use></svg><span>转为待办</span></button>
                     <button type="button" class="memo-tool memo-delete-tool" id="memo-delete" data-tooltip="删除" aria-label="删除备忘录"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-i-trash"></use></svg></button>
                   </div>
                 </div>
@@ -143,7 +143,7 @@
         <div class="trash-section" id="trash-section">
           <div class="trash-section-head">
             <h3 id="trash-section-title">回收站</h3>
-            <span class="view-sub" id="trash-sub" aria-live="polite">已删除的任务和备忘录可在此恢复</span>
+            <span class="view-sub" id="trash-sub" aria-live="polite">已删除的待办和备忘录可在此恢复</span>
             <button type="button" class="btn mini danger icon-text hidden" id="trash-empty"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-i-trash"></use></svg><span>清空回收站</span></button>
           </div>
           <div class="view-body trash-list-body" id="trash-list"></div>
@@ -163,7 +163,7 @@
         <button type="button" class="ai-collapse" id="ai-collapse" title="收起助手" aria-label="收起助手" aria-expanded="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-i-chevrons-right"></use></svg></button>
       </div>
       <div class="ai-chips" id="ai-chips">
-        <button type="button" class="chip" data-ai-action="new-task">新建任务</button>
+        <button type="button" class="chip" data-ai-action="new-task">新建待办</button>
         <button type="button" class="chip" data-prompt="今天我要做什么">查看今日</button>
         <button type="button" class="chip" data-prompt="怎么安排今天的优先级">待办建议</button>
         <button type="button" class="chip" data-prompt="看看我的备忘录">查看备忘</button>
@@ -190,19 +190,19 @@
         </button>
       </div>
       <form class="ai-input-row" id="ai-form">
-        <textarea id="ai-input" rows="1" maxlength="1000" aria-label="给工作台助手发消息，Enter 发送，Shift+Enter 换行" aria-describedby="ai-context" placeholder="描述任务，或继续补充…"></textarea>
+        <textarea id="ai-input" rows="1" maxlength="1000" aria-label="给工作台助手发消息，Enter 发送，Shift+Enter 换行" aria-describedby="ai-context" placeholder="描述待办，或继续补充…"></textarea>
         <button type="submit" class="btn" id="ai-send">发送</button>
       </form>
     </aside>
   </div>
 
-  <!-- 任务编辑弹窗 -->
+  <!-- 待办编辑弹窗 -->
   <div class="modal-mask hidden" id="modal-mask" aria-hidden="true">
     <div class="modal task-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <div class="modal-head">
-        <h5 id="modal-title">新建任务</h5>
+        <h5 id="modal-title">新建待办</h5>
         <div class="modal-head-actions">
-          <button type="button" class="modal-close" id="m-close" title="关闭" aria-label="关闭任务编辑"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-i-x"></use></svg></button>
+          <button type="button" class="modal-close" id="m-close" title="关闭" aria-label="关闭待办编辑"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-i-x"></use></svg></button>
         </div>
       </div>
       <form id="task-form" novalidate>
@@ -211,7 +211,7 @@
         <input id="m-title" maxlength="100" required aria-describedby="m-title-error">
         <div class="field-error hidden" id="m-title-error" aria-live="polite"></div>
         <label for="m-desc">描述</label>
-        <textarea id="m-desc" maxlength="500" rows="2" placeholder="补充任务细节…"></textarea>
+        <textarea id="m-desc" maxlength="500" rows="2" placeholder="补充待办细节…"></textarea>
         <div class="m-row">
           <div class="m-col">
             <label for="m-status">状态</label>
@@ -268,7 +268,7 @@
   <div class="modal-mask hidden" id="confirm-mask" aria-hidden="true">
     <div class="modal small" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text confirm-error">
       <h5 id="confirm-title">确认删除</h5>
-      <p id="confirm-text">确定要删除这条任务吗？</p>
+      <p id="confirm-text">确定要删除这条待办吗？</p>
       <div class="form-error hidden" id="confirm-error" role="alert"></div>
       <div class="m-actions">
         <button type="button" class="btn neutral" id="confirm-cancel">取消</button>

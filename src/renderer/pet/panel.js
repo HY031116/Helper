@@ -97,8 +97,8 @@ async function refreshOverview() {
     $('#overview-todo').textContent = String(active.length);
     $('#overview-overdue').textContent = String(overdue.length);
     $('#overview-done').textContent = String(done.length);
-    $('#overview-next-title').textContent = next ? next.title : '今天的任务已经处理完了';
-    $('#overview-next-meta').textContent = next ? (formatDue(next.due) || '尚未安排时间') : '可以记录新任务或整理备忘录';
+    $('#overview-next-title').textContent = next ? next.title : '今天的待办已经处理完了';
+    $('#overview-next-meta').textContent = next ? (formatDue(next.due) || '尚未安排时间') : '可以记录新待办或整理备忘录';
     $('#overview-next').disabled = !nextTaskId;
     $('#panel-model').textContent = config.configured && config.model ? `真实模型 · ${config.model}` : '本地工作状态';
   } catch (error) {
@@ -115,7 +115,7 @@ $('#overview-next').addEventListener('click', async () => {
     await window.api.pet.openTask(nextTaskId);
     pendingReminder = null;
   } catch (error) {
-    $('#overview-feedback').textContent = '暂时无法打开这项任务，请重试。';
+    $('#overview-feedback').textContent = '暂时无法打开这项待办，请重试。';
     $('#overview-feedback').classList.remove('hidden');
     button.disabled = false;
   }
@@ -306,7 +306,7 @@ function renderResultControls(message, result, retryText) {
 
 function renderAssistantResult(result, retryText) {
   const message = addMessage('ai', result?.message || '操作已完成。');
-  // Agent 自主多步执行轨迹：查询任务 → 开始任务
+  // Agent 自主多步执行轨迹：查询待办 → 开始待办
   if (result?.agentTrace && Array.isArray(result.agentSteps) && result.agentSteps.length > 1) {
     const trace = document.createElement('div');
     trace.className = 'cm-agent-trace';

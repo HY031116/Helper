@@ -11,7 +11,7 @@
   <div class="pet-stage" id="pet-stage">
     <!-- 气泡 -->
     <div class="pet-bubble hidden" id="pet-bubble" role="status" aria-live="polite" aria-atomic="true"></div>
-    <!-- 点击后弹出的任务遥控器 -->
+    <!-- 点击后弹出的待办遥控器 -->
     <section class="pet-menu hidden" id="pet-menu" role="dialog" aria-labelledby="pet-menu-title" aria-hidden="true">
       <div class="pm-head">
         <div>
@@ -20,13 +20,13 @@
         </div>
         <button type="button" class="pm-close" id="pet-menu-close" aria-label="关闭快捷操作" title="关闭"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-i-x"></use></svg></button>
       </div>
-      <p class="pm-next" id="pet-menu-next" role="status" aria-live="polite" aria-atomic="true">正在同步下一项任务…</p>
-      <button type="button" class="pm-reminder hidden" id="pet-reminder" aria-label="查看提醒任务">
+      <p class="pm-next" id="pet-menu-next" role="status" aria-live="polite" aria-atomic="true">正在同步下一项待办…</p>
+      <button type="button" class="pm-reminder hidden" id="pet-reminder" aria-label="查看提醒待办">
         <svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-i-external"></use></svg>
-        <span id="pet-reminder-text">查看提醒任务</span>
+        <span id="pet-reminder-text">查看提醒待办</span>
       </button>
       <div class="pm-primary" role="group" aria-label="主要操作">
-        <button type="button" class="pm-main" data-pet="new"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-i-plus"></use></svg><span>新建任务</span></button>
+        <button type="button" class="pm-main" data-pet="new"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-i-plus"></use></svg><span>新建待办</span></button>
         <button type="button" class="pm-main secondary" data-pet="ai"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-i-message"></use></svg><span>问助手</span></button>
       </div>
       <div class="pm-grid" role="toolbar" aria-label="打开视图" aria-orientation="horizontal">

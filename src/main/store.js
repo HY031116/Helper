@@ -2,7 +2,7 @@
 
 /**
  * 数据存储层 - 纯本地 JSON 文件存储
- * 数据主权第一原则：所有任务、备忘录、设置、AI 会话记录全部存于本机
+ * 数据主权第一原则：所有待办、备忘录、设置、AI 会话记录全部存于本机
  */
 
 const fs = require('fs');
@@ -161,7 +161,7 @@ function getDefaultSettings() {
     aiTemperature: 0.2,
     petPosition: null, // { x, y } 桌宠位置
     petEnabled: true, // 桌宠是否显示
-    mcpEnabled: false, // MCP 服务默认关闭：开启后本机其他 AI agent 可读写任务与备忘录
+    mcpEnabled: false, // MCP 服务默认关闭：开启后本机其他 AI agent 可读写待办与备忘录
     workHours: {
       start: '09:00',
       end: '18:00',
@@ -185,7 +185,7 @@ function normalizeWorkHours(value) {
   return { start, end, days: days && days.length ? days : allDays.slice(1, 6) };
 }
 
-/* ---------- 任务 CRUD ---------- */
+/* ---------- 待办 CRUD ---------- */
 function getAllTasks() {
   return tasks.filter((t) => !t._deleted);
 }
@@ -464,7 +464,7 @@ function createAdditions(input) {
   const memoInputs = Array.isArray(input && input.memos) ? input.memos : [];
   if (!taskInputs.length && !memoInputs.length) throw new Error('没有可创建的内容');
   taskInputs.forEach((data) => {
-    if (!data || !String(data.title || '').trim()) throw new Error('任务标题不能为空');
+    if (!data || !String(data.title || '').trim()) throw new Error('待办标题不能为空');
   });
   memoInputs.forEach((data) => {
     if (!data || (!String(data.title || '').trim() && !String(data.content || '').trim())) {
@@ -524,7 +524,7 @@ function removeCreatedAdditions(expected) {
   }
 }
 
-/* 子任务规范化：字符串 → { id, title, done } */
+/* 子待办规范化：字符串 → { id, title, done } */
 function normalizeChildren(children) {
   if (!Array.isArray(children)) return [];
   return children.map((c) => {
@@ -570,7 +570,7 @@ function applyTaskPatch(t, patch) {
 
 function addTaskWorkLog(taskId, input) {
   const task = getTask(Number(taskId));
-  if (!task) throw new Error('任务不存在');
+  if (!task) throw new Error('待办不存在');
   const text = String(input && input.text || '').trim().slice(0, 1000);
   if (!text) throw new Error('工作记录不能为空');
   const now = Date.now();
@@ -589,7 +589,7 @@ function addTaskWorkLog(taskId, input) {
 
 function updateTaskWorkLog(taskId, logId, patch) {
   const task = getTask(Number(taskId));
-  if (!task) throw new Error('任务不存在');
+  if (!task) throw new Error('待办不存在');
   const logs = normalizeWorkLogs(task.workLogs);
   const log = logs.find((entry) => entry.id === String(logId));
   if (!log) throw new Error('工作记录不存在');
@@ -608,7 +608,7 @@ function updateTaskWorkLog(taskId, logId, patch) {
 
 function removeTaskWorkLog(taskId, logId) {
   const task = getTask(Number(taskId));
-  if (!task) throw new Error('任务不存在');
+  if (!task) throw new Error('待办不存在');
   const logs = normalizeWorkLogs(task.workLogs);
   const next = logs.filter((entry) => entry.id !== String(logId));
   if (next.length === logs.length) throw new Error('工作记录不存在');
@@ -621,7 +621,7 @@ function removeTaskWorkLog(taskId, logId) {
 function updateTask(id, patch) {
   if (!agentTransactionDepth) return runAgentTransaction(() => updateTask(id, patch)).value;
   const t = getTask(id);
-  if (!t) throw new Error('任务不存在');
+  if (!t) throw new Error('待办不存在');
   applyTaskPatch(t, patch);
   saveTasks();
   return t;
@@ -629,7 +629,7 @@ function updateTask(id, patch) {
 
 function deleteTask(id) {
   const t = getTask(id);
-  if (!t) throw new Error('任务不存在');
+  if (!t) throw new Error('待办不存在');
   t._deleted = true; // 软删除，支持撤销
   t.deletedAt = Date.now();
   saveTasks();
@@ -638,7 +638,7 @@ function deleteTask(id) {
 
 function restoreTask(id) {
   const t = tasks.find((x) => x.id === id);
-  if (!t) throw new Error('任务不存在');
+  if (!t) throw new Error('待办不存在');
   delete t._deleted;
   delete t.deletedAt;
   saveTasks();
@@ -647,7 +647,7 @@ function restoreTask(id) {
 
 function archiveTask(id) {
   const t = getTask(id);
-  if (!t) throw new Error('任务不存在');
+  if (!t) throw new Error('待办不存在');
   t.status = 'archived';
   saveTasks();
   return t;
@@ -655,7 +655,7 @@ function archiveTask(id) {
 
 function unarchiveTask(id) {
   const t = tasks.find((x) => x.id === id);
-  if (!t) throw new Error('任务不存在');
+  if (!t) throw new Error('待办不存在');
   t.status = 'todo';
   saveTasks();
   return t;
@@ -673,7 +673,7 @@ function getDeletedTasks() {
 
 function purgeTask(id) {
   const task = tasks.find((item) => item.id === Number(id) && item._deleted);
-  if (!task) throw new Error('回收站中没有这条任务');
+  if (!task) throw new Error('回收站中没有这条待办');
   tasks = tasks.filter((item) => item.id !== task.id);
   saveTasks();
   return { ok: true, id: task.id };
@@ -741,7 +741,7 @@ function reorderTasks(orderedIds) {
   return getAllTasks();
 }
 
-/* ---------- 重复任务：完成时生成下一次 ---------- */
+/* ---------- 重复待办：完成时生成下一次 ---------- */
 function nextDueForRepeat(repeat, due) {
   if (!repeat || !due) return null;
   const d = new Date(due.replace(' ', 'T') + ':00');
@@ -754,8 +754,8 @@ function nextDueForRepeat(repeat, due) {
 }
 
 /**
- * 完成任务：若为重复任务，自动生成下一次任务
- * 返回 { task, next } next 为生成的下一次任务（可能为 null）
+ * 完成待办：若为重复待办，自动生成下一次待办
+ * 返回 { task, next } next 为生成的下一次待办（可能为 null）
  */
 function findRepeatSuccessor(t, nextDue) {
   if (t.repeatNextId != null) {
@@ -765,7 +765,7 @@ function findRepeatSuccessor(t, nextDue) {
   const linked = tasks.find((candidate) => candidate.repeatSourceId === t.id);
   if (linked) return linked;
   if (!nextDue) return null;
-  // 兼容升级前已经生成、但尚未写入链路字段的后继任务。
+  // 兼容升级前已经生成、但尚未写入链路字段的后继待办。
   return tasks.find((candidate) =>
     candidate.id !== t.id &&
     candidate.title === t.title &&
@@ -811,7 +811,7 @@ function completeTaskRecord(t) {
 function completeTask(id) {
   if (!agentTransactionDepth) return runAgentTransaction(() => completeTask(id)).value;
   const t = getTask(id);
-  if (!t) throw new Error('任务不存在');
+  if (!t) throw new Error('待办不存在');
   const result = completeTaskRecord(t);
   saveTasks();
   return result;
@@ -825,7 +825,7 @@ function saveAndCompleteTask(id, data) {
     task = createTaskRecord(pendingData);
   } else {
     task = getTask(id);
-    if (!task) throw new Error('任务不存在');
+    if (!task) throw new Error('待办不存在');
     applyTaskPatch(task, pendingData);
   }
   const result = completeTaskRecord(task);
@@ -833,11 +833,11 @@ function saveAndCompleteTask(id, data) {
   return result;
 }
 
-/* ---------- 顺延：过期任务推迟到明天 ---------- */
+/* ---------- 顺延：过期待办推迟到明天 ---------- */
 function postponeTask(id, days) {
   const t = getTask(id);
-  if (!t) throw new Error('任务不存在');
-  if (!t.due) throw new Error('任务没有截止时间');
+  if (!t) throw new Error('待办不存在');
+  if (!t.due) throw new Error('待办没有截止时间');
   const d = new Date(t.due.replace(' ', 'T') + ':00');
   d.setDate(d.getDate() + (days || 1));
   const pad = (n) => (n < 10 ? '0' + n : '' + n);
@@ -1066,7 +1066,7 @@ function listBackups() {
     .sort((a, b) => (a.name < b.name ? 1 : -1)); // 新的在前
 }
 
-/* 从指定备份文件恢复任务数据（覆盖当前任务） */
+/* 从指定备份文件恢复待办数据（覆盖当前待办） */
 function restoreFromBackup(filePath) {
   if (!filePath) throw new Error('未指定备份文件');
   const raw = fs.readFileSync(filePath, 'utf-8');
@@ -1230,7 +1230,7 @@ function buildReportSnapshot(input) {
         task.due ? `截止：${task.due}` : '',
         task.completedAt ? `完成：${new Date(task.completedAt).toLocaleString('zh-CN')}` : '',
         task.desc ? `说明：${String(task.desc).slice(0, 500)}` : '',
-        children.length ? `子任务：已完成 ${completedChildren.length}/${children.length}${completedChildren.length ? `（${completedChildren.map((child) => child.title).join('、')}）` : ''}` : '',
+        children.length ? `子待办：已完成 ${completedChildren.length}/${children.length}${completedChildren.length ? `（${completedChildren.map((child) => child.title).join('、')}）` : ''}` : '',
         task.tags && task.tags.length ? `标签：${task.tags.join('、')}` : ''
       ].filter(Boolean).join('；'),
       taskId: task.id,
@@ -1463,7 +1463,7 @@ function generateWeeklyReport(weekOffset) {
         if (t.desc) lines.push(`   - ${t.desc}`);
       });
   } else {
-    lines.push(`（${periodName}暂无完成任务）`);
+    lines.push(`（${periodName}暂无完成待办）`);
   }
   lines.push('');
 
@@ -1501,7 +1501,7 @@ function generateWeeklyReport(weekOffset) {
       lines.push(`- ${t.title}${due}`);
     });
   } else {
-    lines.push('（无进行中任务）');
+    lines.push('（无进行中待办）');
   }
   lines.push('');
 
@@ -1562,7 +1562,7 @@ function generateDailyReport(dayOffset) {
   lines.push('');
   lines.push(`## 一、${periodName}概览`);
   lines.push('');
-  lines.push(`- ✅ 完成任务：**${completed.length}** 项`);
+  lines.push(`- ✅ 完成待办：**${completed.length}** 项`);
   lines.push(`- 📅 ${periodName}到期：**${dueTasks.length}** 项`);
   lines.push(`- ⏳ ${periodName}未完成：**${unfinished.length}** 项`);
   lines.push(`- 🔥 当前逾期：**${overdue.length}** 项`);
@@ -1581,16 +1581,16 @@ function generateDailyReport(dayOffset) {
         if (task.desc) lines.push(`   - ${task.desc}`);
       });
   } else {
-    lines.push(`（${periodName}暂无完成任务）`);
+    lines.push(`（${periodName}暂无完成待办）`);
   }
   lines.push('');
 
-  lines.push(`## 三、${periodName}到期任务`);
+  lines.push(`## 三、${periodName}到期待办`);
   lines.push('');
   if (dueTasks.length) {
     dueTasks.forEach((task) => lines.push(`- [${task.status === 'done' ? 'x' : ' '}] ${task.title}${task.due ? `（${task.due}）` : ''}`));
   } else {
-    lines.push('（没有到期任务）');
+    lines.push('（没有到期待办）');
   }
   lines.push('');
 
@@ -1598,16 +1598,16 @@ function generateDailyReport(dayOffset) {
   lines.push('');
   if (unfinished.length) unfinished.forEach((task) => lines.push(`- ${task.title}${task.due ? `（截止 ${task.due}）` : ''}`));
   if (overdue.length) overdue.slice(0, 10).forEach((task) => lines.push(`- 逾期：${task.title}（${task.due}）`));
-  if (!unfinished.length && !overdue.length) lines.push('（暂无需要特别关注的任务）');
+  if (!unfinished.length && !overdue.length) lines.push('（暂无需要特别关注的待办）');
   lines.push('');
 
   lines.push('## 五、工作复盘');
   lines.push('');
   if (completed.length) {
-    lines.push(`- 今天完成 ${completed.length} 项任务。`);
+    lines.push(`- 今天完成 ${completed.length} 项待办。`);
     lines.push('- 可以在结束工作后简单回顾一下，为明天的安排积累素材。');
   } else {
-    lines.push('（今天暂无完成任务）');
+    lines.push('（今天暂无完成待办）');
   }
 
   return lines.join('\n');

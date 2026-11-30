@@ -249,7 +249,7 @@ function createTray() {
 
   const menu = Menu.buildFromTemplate([
     { label: '打开工作台', click: () => showMainWindow() },
-    { label: '新建任务', click: () => sendToMain('app:new-task') },
+    { label: '新建待办', click: () => sendToMain('app:new-task') },
     { type: 'separator' },
     { label: '今日视图', click: () => sendToMain('app:switch-view', 'today') },
     { label: '清单', click: () => sendToMain('app:switch-view', 'list') },
@@ -330,7 +330,7 @@ function checkReminders() {
     const dueDate = new Date(t.due.replace(' ', 'T') + ':00');
     const remindMs = (t.remind || 0) * 60000;
     const triggerAt = dueDate.getTime() - remindMs;
-    // 若提醒时间已过（任务被顺延/修改后 due 在未来），清除已提醒标记，允许再次提醒
+    // 若提醒时间已过（待办被顺延/修改后 due 在未来），清除已提醒标记，允许再次提醒
     if (triggerAt > now.getTime()) {
       remindedTaskIds.delete(t.id);
       return;
@@ -344,7 +344,7 @@ function checkReminders() {
     // 系统通知
     if (Notification.isSupported()) {
       const n = new Notification({
-        title: '任务提醒',
+        title: '待办提醒',
         body: `${t.title}${t.due ? ' · ' + t.due : ''}`,
         icon: APP_ICON_PATH,
         silent: false
@@ -386,7 +386,7 @@ function sanitizeSessionHistory(input) {
     .slice(-12);
 }
 
-// 任务数据变更后同步桌宠与面板：workflow:changed 已随工作流下线，改为复用 tasks:changed。
+// 待办数据变更后同步桌宠与面板：workflow:changed 已随工作流下线，改为复用 tasks:changed。
 function syncPetTasksChanged() {
   for (const win of [petWindow, petPanelWindow]) {
     if (win && !win.isDestroyed()) win.webContents.send('tasks:changed');
@@ -474,7 +474,7 @@ function sendAiProgress(sender, requestId, progress) {
 
 /* ---------- IPC ---------- */
 function registerIpc() {
-  // 任务
+  // 待办
   ipcMain.handle('tasks:getAll', () => store.getAllTasks());
   ipcMain.handle('tasks:create', (e, data) => runTaskMutation(() => store.createTask(data)));
   ipcMain.handle('tasks:update', (e, id, patch) => runTaskMutation(() => store.updateTask(id, patch)));
@@ -662,7 +662,7 @@ function registerIpc() {
       if (result && result.ok !== false) {
         taskActionPreviews.delete(key);
         syncPetAfterAgentResult(result);
-        // 修改来自任务对话小窗等非主窗口入口时，通知主窗口刷新任务列表
+        // 修改来自待办对话小窗等非主窗口入口时，通知主窗口刷新待办列表
         if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('tasks:changed');
       }
       return result;
@@ -794,7 +794,7 @@ function registerIpc() {
   ipcMain.handle('pet:contextMenu', () => {
     const menu = Menu.buildFromTemplate([
       { label: '打开工作台', click: () => showMainWindow() },
-      { label: '新建任务', click: () => sendToMain('app:new-task') },
+      { label: '新建待办', click: () => sendToMain('app:new-task') },
       { type: 'separator' },
       { label: '今日视图', click: () => sendToMain('app:switch-view', 'today') },
       { label: '清单', click: () => sendToMain('app:switch-view', 'list') },

@@ -381,7 +381,7 @@ petMenu.addEventListener('click', async (e) => {
   const it = e.target.closest('[data-pet]');
   if (!it) return;
   const map = {
-    new: '新建任务',
+    new: '新建待办',
     ai: '工作台助手',
     today: '今日视图',
     list: '清单',
@@ -405,7 +405,7 @@ petReminder.addEventListener('click', async (event) => {
     pendingReminder = null;
     setMenuOpen(false, false);
   } catch (error) {
-    showBubble('提醒任务暂时无法打开，请再试一次', true, 3000);
+    showBubble('提醒待办暂时无法打开，请再试一次', true, 3000);
   } finally {
     petReminder.disabled = false;
     petReminder.setAttribute('aria-busy', 'false');
@@ -445,7 +445,7 @@ function renderStatus() {
   petReminder.classList.toggle('hidden', !pendingReminder);
   if (pendingReminder) {
     petReminderText.textContent = `查看 · ${pendingReminder.title}`;
-    petReminder.setAttribute('aria-label', `查看提醒任务：${pendingReminder.title}`);
+    petReminder.setAttribute('aria-label', `查看提醒待办：${pendingReminder.title}`);
   }
   petMenuTitle.textContent = statusSnapshot.overdue ? `工作台 · ${statusSnapshot.overdue} 项逾期` : '工作台';
   petMenuCount.textContent = `${statusSnapshot.todo} 项待办`;
@@ -461,7 +461,7 @@ function renderStatus() {
   } else if (statusSnapshot.todo) {
     petMenuNext.textContent = '待办尚未安排时间 · 打开今天查看';
   } else {
-    petMenuNext.textContent = '今天已清空 · 可以新建任务';
+    petMenuNext.textContent = '今天已清空 · 可以新建待办';
   }
 }
 
@@ -488,8 +488,8 @@ async function refreshStatus(announce) {
   } catch (e) {
     if (requestId !== statusRequestSequence) return false;
     petMenuCount.textContent = '暂时无法同步';
-    petMenuNext.textContent = '打开工作台后可查看最新任务';
-    if (announce) showBubble('暂时无法同步任务', true, 3000);
+    petMenuNext.textContent = '打开工作台后可查看最新待办';
+    if (announce) showBubble('暂时无法同步待办', true, 3000);
     return false;
   }
 }

@@ -192,13 +192,13 @@ test('协议核心：未知工具与非法 arguments 返回可读错误', async 
 /* ---------- 外部工具入口：安全边界 ---------- */
 test('外部工具入口：不写 agentState.pending，也不借用「最近提到」隐式选目标', () => {
   reset();
-  const created = ai.executeExternalTool('create', { title: '外部入口任务', pri: 3 });
+  const created = ai.executeExternalTool('create', { title: '外部入口待办', pri: 3 });
   assert.strictEqual(created.type, 'create');
   assert.ok(store.getTask(created.task.id));
   assert.strictEqual(store.getAgentState().pending, null, '外部调用不得写入应用侧 pending 会话状态');
 
   // 应用内路径会写 pending，这里反向对照，证明断言本身有效
-  const appSide = ai.handle('删除 外部入口任务');
+  const appSide = ai.handle('删除 外部入口待办');
   assert.strictEqual(appSide.type, 'confirm');
   assert.strictEqual(store.getAgentState().pending.kind, 'confirmation');
   store.clearAgentState();
@@ -210,7 +210,7 @@ test('外部工具入口：不写 agentState.pending，也不借用「最近提�
   const clarify = ai.executeExternalTool('memo_to_task', {});
   assert.strictEqual(clarify.type, 'clarify');
   assert.ok(store.getMemo(memo.id), '没有目标时绝不能自动选中');
-  assert.strictEqual(store.getAllTasks().length, taskCountBefore, 'clarify 不得顺手转任务');
+  assert.strictEqual(store.getAllTasks().length, taskCountBefore, 'clarify 不得顺手转待办');
 
   const missingTarget = ai.executeExternalTool('delete', {});
   assert.strictEqual(missingTarget.type, 'clarify');
@@ -218,9 +218,9 @@ test('外部工具入口：不写 agentState.pending，也不借用「最近提�
 
 test('外部工具入口：歧义返回候选、删除先确认且数据零变化、确认后进回收站并可撤销', () => {
   reset();
-  const first = store.createTask({ title: '重复标题任务' });
-  const second = store.createTask({ title: '重复标题任务' });
-  const ambiguous = ai.executeExternalTool('complete', { target: '重复标题任务' });
+  const first = store.createTask({ title: '重复标题待办' });
+  const second = store.createTask({ title: '重复标题待办' });
+  const ambiguous = ai.executeExternalTool('complete', { target: '重复标题待办' });
   assert.strictEqual(ambiguous.type, 'ask');
   assert.strictEqual(ambiguous.candidates.length, 2);
   assert.strictEqual(store.getTask(first.id).status, 'todo');
@@ -243,7 +243,7 @@ test('外部工具入口：歧义返回候选、删除先确认且数据零变�
   // 这里按生产路径直接调 undoAction 验证撤销语义。
   const undone = ai.undoAction(done.undo);
   assert.ok(undone && undone.ok !== false, `撤销应成功：${undone && undone.message || '无返回'}`);
-  assert.ok(store.getTask(first.id), '撤销后任务恢复');
+  assert.ok(store.getTask(first.id), '撤销后待办恢复');
   const rejectedUndo = ai.undoAction({ action: 'update', id: first.id, patch: { pri: 4 }, expected: { pri: 999 } });
   assert.strictEqual(rejectedUndo.ok, false, '数据已被改动时撤销必须拒绝');
 });
@@ -379,7 +379,7 @@ test('HTTP 传输：完整会话流程与危险操作确认链', async () => {
 
   // 写操作经 HTTP 真实落库
   const create = await jsonRequest(transport.port(), {
-    body: { jsonrpc: '2.0', id: 'c1', method: 'tools/call', params: { name: 'workhelper_create', arguments: { title: 'HTTP 创建的任务', pri: 1 } } },
+    body: { jsonrpc: '2.0', id: 'c1', method: 'tools/call', params: { name: 'workhelper_create', arguments: { title: 'HTTP 创建的待办', pri: 1 } } },
     headers: { 'Mcp-Session-Id': coreSessionId }
   });
   assert.strictEqual(create.json.result.isError, false);
@@ -413,7 +413,7 @@ test('HTTP 传输：完整会话流程与危险操作确认链', async () => {
     headers: { 'Mcp-Session-Id': coreSessionId }
   });
   assert.strictEqual(undo.json.result.structuredContent.status, 'ok');
-  assert.ok(store.getTask(taskId), '撤销后任务恢复');
+  assert.ok(store.getTask(taskId), '撤销后待办恢复');
 
   // 通知 → 202 无响应体
   const notification = await jsonRequest(transport.port(), {
@@ -526,11 +526,11 @@ test('stdio 代理：手动 url+token 模式端到端转发', async () => {
   const toolsResponse = await onceProxyResponse(child, (message) => message.id === 2);
   assert.strictEqual(toolsResponse.result.tools.length, 13);
 
-  const task = store.createTask({ title: 'stdio 代理链路任务' });
+  const task = store.createTask({ title: 'stdio 代理链路待办' });
   send({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'workhelper_query', arguments: {} } });
   const queryResponse = await onceProxyResponse(child, (message) => message.id === 3);
   assert.strictEqual(queryResponse.result.structuredContent.status, 'ok');
-  assert.ok(queryResponse.result.content[0].text.includes('stdio 代理链路任务'), '查询结果应包含真实任务');
+  assert.ok(queryResponse.result.content[0].text.includes('stdio 代理链路待办'), '查询结果应包含真实待办');
 
   send({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'not_a_tool', arguments: {} } });
   const unknownResponse = await onceProxyResponse(child, (message) => message.id === 4);

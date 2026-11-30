@@ -80,15 +80,15 @@ test('Agent 主循环：模型多步自主调用工具并给出最终答复', as
     bodies.push(JSON.parse(options.body));
     if (call === 1) return { ok: true, json: async () => toolCallMessage([{ name: 'query', args: { pri: 1 } }]) };
     if (call === 2) return { ok: true, json: async () => toolCallMessage([{ name: 'update', args: { taskId: task.id, status: 'doing' } }]) };
-    return { ok: true, json: async () => contentMessage('已把「整理季度数据」标记为进行中，这是当前唯一的紧急任务。') };
+    return { ok: true, json: async () => contentMessage('已把「整理季度数据」标记为进行中，这是当前唯一的紧急待办。') };
   };
   try {
-    const result = await ai.handleAuto('看看我的紧急任务，把最急的那个开始做');
+    const result = await ai.handleAuto('看看我的紧急待办，把最急的那个开始做');
     assert.strictEqual(result.engine, 'agent');
     assert.deepStrictEqual(result.agentSteps, ['query', 'update']);
     assert.strictEqual(result.type, 'update');
     assert.strictEqual(result.task.status, 'doing');
-    assert.strictEqual(result.message, '已把「整理季度数据」标记为进行中，这是当前唯一的紧急任务。');
+    assert.strictEqual(result.message, '已把「整理季度数据」标记为进行中，这是当前唯一的紧急待办。');
     // 每一轮请求都带工具清单
     assert.ok(bodies.every((body) => Array.isArray(body.tools) && body.tools.length === 11));
     // observation 以 tool 角色回填给模型
@@ -114,8 +114,8 @@ test('Agent 主循环：危险操作触发确认卡片中断且不执行删除',
     assert.strictEqual(result.type, 'confirm');
     assert.strictEqual(result.engine, 'agent');
     assert.deepStrictEqual(result.agentSteps, []);
-    assert.match(result.message, /删除任务「旧方案草稿」/);
-    // 任务未被删除，进入待确认 pending
+    assert.match(result.message, /删除待办「旧方案草稿」/);
+    // 待办未被删除，进入待确认 pending
     assert.ok(store.getAllTasks().some((t) => t.id === task.id));
     const pending = store.getAgentState().pending;
     assert.strictEqual(pending.kind, 'confirmation');
@@ -137,13 +137,13 @@ test('Agent 主循环：未知工具名回传错误观察，模型改为文字�
     call += 1;
     if (call === 1) return { ok: true, json: async () => toolCallMessage([{ name: 'not_a_tool', args: {} }]) };
     secondBody = JSON.parse(options.body);
-    return { ok: true, json: async () => contentMessage('当前没有可用的对应能力，建议直接在任务列表操作。') };
+    return { ok: true, json: async () => contentMessage('当前没有可用的对应能力，建议直接在待办列表操作。') };
   };
   try {
     const result = await ai.handleAuto('帮我同步日历');
     assert.strictEqual(result.engine, 'agent');
     assert.strictEqual(result.type, 'chat');
-    assert.strictEqual(result.message, '当前没有可用的对应能力，建议直接在任务列表操作。');
+    assert.strictEqual(result.message, '当前没有可用的对应能力，建议直接在待办列表操作。');
     assert.deepStrictEqual(result.agentSteps, []);
     const toolMsg = secondBody.messages.find((m) => m.role === 'tool');
     assert.ok(toolMsg);
@@ -189,7 +189,7 @@ test('Agent 主循环：循环中途模型失败时保留已执行结果且不�
     throw error;
   };
   try {
-    const result = await ai.handleAuto('新建任务准备汇报材料');
+    const result = await ai.handleAuto('新建待办准备汇报材料');
     assert.strictEqual(result.engine, 'agent');
     assert.deepStrictEqual(result.agentSteps, ['create']);
     assert.strictEqual(result.type, 'create');
@@ -226,7 +226,7 @@ test('Agent 主循环：思考耗尽预算导致正文为空时加大 token 预�
     return { ok: true, json: async () => contentMessage('这是重试后的完整回答。') };
   };
   try {
-    const result = await ai.handleAuto('看看我的任务');
+    const result = await ai.handleAuto('看看我的待办');
     assert.strictEqual(result.engine, 'agent');
     // 最终 type 跟随最后执行成功的操作（query），最终消息来自重试后的模型答复
     assert.strictEqual(result.type, 'query');
@@ -312,14 +312,14 @@ test('流式 tool_calls 分片重组：跨 chunk 的 name/arguments 正确拼接
         }
       };
     }
-    return { ok: true, json: async () => contentMessage('已完成核对发票任务的收尾。') };
+    return { ok: true, json: async () => contentMessage('已完成核对发票待办的收尾。') };
   };
   try {
-    const result = await ai.handleAuto('看看我的任务，把最急的那个完成掉', { onProgress: () => {} });
+    const result = await ai.handleAuto('看看我的待办，把最急的那个完成掉', { onProgress: () => {} });
     assert.strictEqual(result.engine, 'agent');
     assert.deepStrictEqual(result.agentSteps, ['query', 'complete']);
     assert.strictEqual(store.getTask(task.id).status, 'done');
-    assert.strictEqual(result.message, '已完成核对发票任务的收尾。');
+    assert.strictEqual(result.message, '已完成核对发票待办的收尾。');
   } finally {
     global.fetch = originalFetch;
     store.updateSettings({ aiStage: 'mock' });
@@ -332,17 +332,17 @@ test('Agent 主循环：消费旧澄清状态正常完成后清理残留 pending
   useLlmSettings();
   store.updateAgentState({ pending: {
     kind: 'model_clarification', intent: 'create', params: {},
-    message: '要创建什么标题的任务？', originalText: '新建任务', createdAt: Date.now()
+    message: '要创建什么标题的待办？', originalText: '新建待办', createdAt: Date.now()
   } });
   const originalFetch = global.fetch;
   let call = 0;
   global.fetch = async () => {
     call += 1;
     if (call === 1) return { ok: true, json: async () => toolCallMessage([{ name: 'query', args: {} }]) };
-    return { ok: true, json: async () => contentMessage('当前任务列表是空的。') };
+    return { ok: true, json: async () => contentMessage('当前待办列表是空的。') };
   };
   try {
-    const result = await ai.handleAuto('列出我所有的任务');
+    const result = await ai.handleAuto('列出我所有的待办');
     assert.strictEqual(result.engine, 'agent');
     // 旧澄清 pending 不应残留，否则下一条普通命令会被误当作澄清补充
     assert.ok(!store.getAgentState().pending);
@@ -359,7 +359,7 @@ test('Agent 主循环：澄清 pending 期间触发确认，新确认替换旧�
   const task = store.createTask({ title: '旧方案草稿' });
   store.updateAgentState({ pending: {
     kind: 'model_clarification', intent: 'create', params: {},
-    message: '要创建什么标题的任务？', originalText: '新建任务', createdAt: Date.now()
+    message: '要创建什么标题的待办？', originalText: '新建待办', createdAt: Date.now()
   } });
   const originalFetch = global.fetch;
   global.fetch = async () => ({ ok: true, json: async () => toolCallMessage([{ name: 'delete', args: { target: '旧方案草稿' } }]) });
@@ -392,10 +392,10 @@ test('Agent 主循环：非法 JSON 参数不执行工具，回传错误观察�
       }] } }] }) };
     }
     secondBody = JSON.parse(options.body);
-    return { ok: true, json: async () => contentMessage('刚才的调用参数不完整，建议直接在任务列表查看。') };
+    return { ok: true, json: async () => contentMessage('刚才的调用参数不完整，建议直接在待办列表查看。') };
   };
   try {
-    const result = await ai.handleAuto('看看我的紧急任务，把最急的那个开始做');
+    const result = await ai.handleAuto('看看我的紧急待办，把最急的那个开始做');
     assert.strictEqual(result.engine, 'agent');
     assert.deepStrictEqual(result.agentSteps, []);
     assert.strictEqual(result.type, 'chat');
@@ -420,18 +420,18 @@ test('Agent 主循环：超大观察收缩数组而不是截断字符串，保�
     const body = JSON.parse(options.body);
     if (!secondBody && body.messages && body.messages.some((m) => m.role === 'tool')) {
       secondBody = body;
-      return { ok: true, json: async () => contentMessage('任务很多，建议先筛掉低优先级。') };
+      return { ok: true, json: async () => contentMessage('待办很多，建议先筛掉低优先级。') };
     }
     return { ok: true, json: async () => toolCallMessage([{ name: 'query', args: {} }]) };
   };
   try {
-    const result = await ai.handleAuto('列出我所有的任务');
+    const result = await ai.handleAuto('列出我所有的待办');
     assert.strictEqual(result.engine, 'agent');
     const observation = secondBody.messages.find((m) => m.role === 'tool').content;
     assert.ok(observation.length <= 4000);
     const parsed = JSON.parse(observation); // 若按字符串截断会在这里抛错
     assert.ok(parsed.tasks.length >= 1 && parsed.tasks.length < 12, '超大列表应收缩而非全量保留');
-    assert.strictEqual(parsed.total, 28); // 20 条新建 + 8 条种子任务
+    assert.strictEqual(parsed.total, 28); // 20 条新建 + 8 条种子待办
   } finally {
     global.fetch = originalFetch;
     store.updateSettings({ aiStage: 'mock' });
@@ -442,24 +442,24 @@ test('Agent 主循环：工具结果以压缩观察回填，超大列表被截�
   context.mock.timers.enable({ apis: ['Date'], now: new Date('2026-08-21T10:00:00') });
   reset();
   useLlmSettings();
-  for (let i = 1; i <= 30; i += 1) store.createTask({ title: `批量任务 ${String(i).padStart(2, '0')}` });
+  for (let i = 1; i <= 30; i += 1) store.createTask({ title: `批量待办 ${String(i).padStart(2, '0')}` });
   const originalFetch = global.fetch;
   let secondBody = null;
   global.fetch = async (url, options) => {
     const body = JSON.parse(options.body);
     if (!secondBody && body.messages && body.messages.some((m) => m.role === 'tool')) {
       secondBody = body;
-      return { ok: true, json: async () => contentMessage('收到，任务很多，建议先筛掉低优先级。') };
+      return { ok: true, json: async () => contentMessage('收到，待办很多，建议先筛掉低优先级。') };
     }
     return { ok: true, json: async () => toolCallMessage([{ name: 'query', args: {} }]) };
   };
   try {
-    const result = await ai.handleAuto('列出我所有的任务');
+    const result = await ai.handleAuto('列出我所有的待办');
     assert.strictEqual(result.engine, 'agent');
     const observation = secondBody.messages.find((m) => m.role === 'tool').content;
     const parsed = JSON.parse(observation);
     assert.strictEqual(parsed.tasks.length, 12); // 压缩：最多 12 条
-    assert.strictEqual(parsed.total, 38); // 30 条新建 + 8 条种子任务
+    assert.strictEqual(parsed.total, 38); // 30 条新建 + 8 条种子待办
     assert.ok(observation.length <= 4000);
   } finally {
     global.fetch = originalFetch;
