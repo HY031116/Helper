@@ -5,9 +5,10 @@
  * 职责：窗口管理、系统托盘、系统通知、全局快捷键、提醒引擎、IPC
  */
 
-const { app, BrowserWindow, Tray, Menu, Notification, globalShortcut, ipcMain, nativeImage, screen, dialog, shell } = require('electron');
+const { app, BrowserWindow, Tray, Menu, Notification, globalShortcut, ipcMain, nativeImage, screen, dialog, shell, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 
 app.setName('工作台助手');
 
@@ -24,6 +25,7 @@ if (isolatedDataArg) {
 
 const store = require('./main/store');
 const ai = require('./main/ai');
+const feedback = require('./main/feedback');
 const { RequestCoordinator } = require('./main/agent/request-coordinator');
 const { createMcpBridge } = require('./mcp/bridge');
 const { version: APP_VERSION } = require('../package.json');
@@ -472,6 +474,25 @@ function sendAiProgress(sender, requestId, progress) {
   sender.send('ai:progress', Object.assign({ requestId }, progress));
 }
 
+/* ---------- 反馈诊断 ---------- */
+function collectDiagnostics() {
+  return feedback.buildDiagnostics({
+    version: APP_VERSION,
+    electron: process.versions.electron || '',
+    node: process.versions.node,
+    chrome: process.versions.chrome || '',
+    platform: process.platform,
+    arch: process.arch,
+    os: os.release(),
+    locale: Intl.DateTimeFormat().resolvedOptions().locale || '',
+    settings: store.getSettings(),
+    taskCount: store.getAllTasks().length,
+    memoCount: store.getAllMemos().length,
+    backupCount: store.listBackups().length,
+    generatedAt: new Date().toISOString()
+  });
+}
+
 /* ---------- IPC ---------- */
 function registerIpc() {
   // 待办
@@ -721,6 +742,35 @@ function registerIpc() {
   ipcMain.handle('data:weeklyReport', (e, weekOffset) => store.generateReport({ period: 'weekly', offset: weekOffset }));
   ipcMain.handle('data:dailyReport', (e, dayOffset) => store.generateReport({ period: 'daily', offset: dayOffset }));
   ipcMain.handle('data:report', (e, input) => store.generateReport(input));
+
+  // 反馈：只读本机信息，不自动发送。内容由 feedback.js 白名单生成。
+  ipcMain.handle('feedback:getDiagnostics', () => collectDiagnostics());
+  ipcMain.handle('feedback:buildText', () => feedback.buildFeedbackText(collectDiagnostics()));
+  ipcMain.handle('feedback:buildIssueLink', () => feedback.buildIssueLink(collectDiagnostics()));
+  ipcMain.handle('feedback:openIssues', () => shell.openExternal(feedback.ISSUES_URL));
+  ipcMain.handle('feedback:copyText', (e, text) => {
+    const prepared = feedback.prepareClipboardText(text);
+    if (!prepared) throw new Error('没有可复制的内容');
+    clipboard.writeText(prepared);
+    return { ok: true };
+  });
+  ipcMain.handle('feedback:saveDiagnostics', async () => {
+    let downloads = '';
+    try { downloads = app.getPath('downloads') || ''; } catch { downloads = ''; }
+    const res = await dialog.showSaveDialog(mainWindow, {
+      title: '保存诊断信息',
+      defaultPath: path.join(downloads || os.homedir(), feedback.DIAG_FILE_NAME),
+      filters: [{ name: 'JSON 文件', extensions: ['json'] }]
+    });
+    if (res.canceled || !res.filePath) return { ok: false };
+    try {
+      await fs.promises.writeFile(res.filePath, feedback.serializeDiagnostics(collectDiagnostics()), 'utf8');
+      return { ok: true, file: res.filePath };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
   // 桌宠拖动过程中只移动窗口，结束时再持久化，避免高频写盘。
   ipcMain.handle('pet:setPosition', (e, pos) => {
     if (petWindow && pos && typeof pos.x === 'number' && typeof pos.y === 'number') {

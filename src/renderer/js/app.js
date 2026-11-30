@@ -1013,6 +1013,18 @@ async function refreshMcpStatus() {
   }
 }
 
+async function refreshFeedbackVersion() {
+  try {
+    const diagnostics = await window.api.feedback.getDiagnostics();
+    const node = $('#feedback-version');
+    if (!node || node.isConnected === false) return;
+    node.textContent = `v${diagnostics.version} · ${diagnostics.system.platform} ${diagnostics.system.arch}`;
+  } catch (error) {
+    const node = $('#feedback-version');
+    if (node && node.isConnected !== false) node.textContent = `版本信息读取失败：${error.message}`;
+  }
+}
+
 function renderSettings() {
   const s = settings;
   const sw = (key, label, desc) => `
@@ -1032,6 +1044,7 @@ function renderSettings() {
     <button type="button" class="settings-nav-item active" data-settings-target="settings-general" aria-controls="settings-general" aria-current="location" tabindex="0">数据</button>
     <button type="button" class="settings-nav-item" data-settings-target="settings-assistant" aria-controls="settings-assistant" tabindex="-1">助手</button>
     <button type="button" class="settings-nav-item" data-settings-target="settings-shortcuts" aria-controls="settings-shortcuts" tabindex="-1">快捷键</button>
+    <button type="button" class="settings-nav-item" data-settings-target="settings-feedback" aria-controls="settings-feedback" tabindex="-1">关于与反馈</button>
     <button type="button" class="settings-nav-item danger" data-settings-target="settings-danger" aria-controls="settings-danger" tabindex="-1">危险操作</button>
   </nav>
   <section class="set-group" id="settings-general" tabindex="-1" aria-labelledby="settings-general-title">
@@ -1163,6 +1176,29 @@ function renderSettings() {
     ${shortcutRow('sc-newTask', '新建待办', s.shortcuts && s.shortcuts.newTask || 'CommandOrControl+N')}
     ${shortcutRow('sc-today', '打开今日视图', s.shortcuts && s.shortcuts.today || 'CommandOrControl+1')}
   </section>
+  <section class="set-group" id="settings-feedback" tabindex="-1" aria-labelledby="settings-feedback-title">
+    <h3 class="set-group-title" id="settings-feedback-title">关于与反馈</h3>
+    <p class="set-group-intro">反馈不会自动发送。请自行在浏览器提交，或手动粘贴诊断信息；诊断信息不含待办标题、备忘录、token 与数据文件路径。</p>
+    <div class="set-row">
+      <div><div class="sr-t">当前版本</div><div class="sr-d" id="feedback-version" role="status" aria-live="polite">读取中…</div></div>
+    </div>
+    <div class="set-row">
+      <div><div class="sr-t">提交反馈</div><div class="sr-d" id="feedback-hint">打开 GitHub 反馈模板，或复制链接到浏览器。标题只含版本与系统信息。</div></div>
+      <div class="setting-actions">
+        <button type="button" class="btn mini ghost icon-text" id="btn-feedback-issues" data-settings-scope="feedback">${uiIcon('external')}<span>打开反馈页面</span></button>
+        <button type="button" class="btn mini ghost icon-text" id="btn-feedback-link" data-settings-scope="feedback">${uiIcon('copy')}<span>复制反馈链接</span></button>
+      </div>
+    </div>
+    <div class="set-row">
+      <div><div class="sr-t">诊断信息</div><div class="sr-d">仅含版本、系统、运行时、设置开关和数据数量，可复制文本或保存为 JSON 文件。</div></div>
+      <div class="setting-actions">
+        <button type="button" class="btn mini ghost icon-text" id="btn-feedback-copy" data-settings-scope="feedback">${uiIcon('copy')}<span>复制诊断信息</span></button>
+        <button type="button" class="btn mini ghost icon-text" id="btn-feedback-save" data-settings-scope="feedback">${uiIcon('download')}<span>保存诊断文件</span></button>
+      </div>
+    </div>
+    <pre class="mcp-config-preview feedback-preview" id="feedback-preview" tabindex="0" aria-label="反馈内容预览" hidden></pre>
+  </section>
+
   <section class="set-group danger-zone" id="settings-danger" tabindex="-1" aria-labelledby="settings-danger-title">
     <h3 class="set-group-title" id="settings-danger-title">危险操作</h3>
     <div class="set-row">
@@ -1179,6 +1215,7 @@ function renderSettings() {
   bindSettingsEvents();
   renderMcpStatus();
   refreshMcpStatus();
+  refreshFeedbackVersion();
 }
 
 function setSettingsNavActive(targetId) {
@@ -1442,6 +1479,61 @@ function bindSettingsEvents() {
 
   $('#btn-mcp-copy-stdio')?.addEventListener('click', (event) => copyMcpConfig('stdio', event.currentTarget));
   $('#btn-mcp-copy-http')?.addEventListener('click', (event) => copyMcpConfig('http', event.currentTarget));
+
+  // 关于与反馈：所有内容由主进程脱敏生成，渲染进程不接触文件与系统剪贴板实现。
+  function showFeedbackFallback(text, message) {
+    const preview = $('#feedback-preview');
+    if (preview && preview.isConnected !== false) {
+      preview.hidden = false;
+      preview.textContent = text || '';
+      preview.focus({ preventScroll: true });
+    }
+    toast(message, 3500, null, 'err');
+  }
+
+  function copyFeedback(button, busyText, failureMessage, getText) {
+    return runSettingsAction(button, busyText, async () => {
+      let text = '';
+      try {
+        text = await getText();
+        await window.api.feedback.copyText(text);
+      } catch (error) {
+        showFeedbackFallback(text, '复制失败，已展开内容，请手动选择复制');
+        return false;
+      }
+      toast('已复制到剪贴板', 2800, null, 'ok');
+      return true;
+    }, failureMessage, 'feedback');
+  }
+
+  $('#btn-feedback-issues')?.addEventListener('click', (event) => {
+    runSettingsAction(event.currentTarget, '打开中…', async () => {
+      await window.api.feedback.openIssues();
+      toast('已尝试打开反馈页面，请在浏览器中填写', 3200, null, 'ok');
+      return true;
+    }, '打开反馈页面失败', 'feedback');
+  });
+
+  $('#btn-feedback-link')?.addEventListener('click', (event) => {
+    copyFeedback(event.currentTarget, '生成中…', '复制反馈链接失败', () => window.api.feedback.buildIssueLink());
+  });
+
+  $('#btn-feedback-copy')?.addEventListener('click', (event) => {
+    copyFeedback(event.currentTarget, '生成中…', '复制诊断信息失败', () => window.api.feedback.buildText());
+  });
+
+  $('#btn-feedback-save')?.addEventListener('click', (event) => {
+    runSettingsAction(event.currentTarget, '保存中…', async () => {
+      const res = await window.api.feedback.saveDiagnostics();
+      if (res && res.error) throw new Error(res.error);
+      if (!res || !res.ok) {
+        toast('已取消保存', 2200);
+        return false;
+      }
+      toast('诊断信息已保存到文件', 3000, null, 'ok');
+      return true;
+    }, '保存诊断信息失败', 'feedback');
+  });
 
   $$('#settings-body .switch[data-switch]').forEach((sw) => {
     sw.addEventListener('click', async () => {

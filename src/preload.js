@@ -104,6 +104,15 @@ contextBridge.exposeInMainWorld('api', {
     dailyReport: (dayOffset) => ipcRenderer.invoke('data:dailyReport', dayOffset),
     report: (input) => ipcRenderer.invoke('data:report', input)
   },
+  /* 反馈：内容由主进程脱敏生成，渲染进程不能碰文件系统 */
+  feedback: {
+    getDiagnostics: () => ipcRenderer.invoke('feedback:getDiagnostics'),
+    buildText: () => ipcRenderer.invoke('feedback:buildText'),
+    buildIssueLink: () => ipcRenderer.invoke('feedback:buildIssueLink'),
+    openIssues: () => ipcRenderer.invoke('feedback:openIssues'),
+    copyText: (text) => ipcRenderer.invoke('feedback:copyText', text),
+    saveDiagnostics: () => ipcRenderer.invoke('feedback:saveDiagnostics')
+  },
   /* 桌宠 */
   pet: {
     setPosition: (pos) => ipcRenderer.invoke('pet:setPosition', pos),
