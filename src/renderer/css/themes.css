@@ -131,6 +131,20 @@ html[data-theme="glass"] body:not(.dark) .toolbar {
   border-bottom: 0;
 }
 
+/* 设置页：章节导航不再盖一块实色，输入控件与开关跟随玻璃主题 */
+html[data-theme="glass"] body:not(.dark) .settings-nav {
+  position: static;
+  background: transparent;
+  box-shadow: none;
+}
+html[data-theme="glass"] body:not(.dark) .set-group input,
+html[data-theme="glass"] body:not(.dark) .shortcut-input {
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.55);
+}
+html[data-theme="glass"] body:not(.dark) .switch { background: rgba(28, 29, 46, 0.18); }
+html[data-theme="glass"] body:not(.dark) .switch.on { background: var(--accent2); }
+
 /* 助手消息：玻璃泡；用户消息沿用 --grad 渐变泡 */
 html[data-theme="glass"] body:not(.dark) .msg.ai {
   background: rgba(255, 255, 255, 0.6);
