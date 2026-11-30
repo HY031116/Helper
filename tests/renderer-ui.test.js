@@ -1520,6 +1520,9 @@ test('外观主题提供液态玻璃、极简单色与暗色并归一旧设置�
   assert.match(themesCss, /html\[data-theme="glass"\] body:not\(\.dark\) \{/);
   assert.match(themesCss, /html\[data-theme="mono"\] body:not\(\.dark\) \{/);
   assert.match(themesCss, /glassAurora/);
+  assert.match(themesCss, /html\[data-theme="glass"\] body:not\(\.dark\) \.titlebar \{[^}]*backdrop-filter/);
+  assert.match(themesCss, /html\[data-theme="glass"\] body:not\(\.dark\) \.tb-btn \{[^}]*color: var\(--ink2\)[^}]*background: rgba\(255, 255, 255, 0\.42\)/);
+  assert.match(themesCss, /html\[data-theme="glass"\] body:not\(\.dark\) \.toolbar \{[^}]*position: static;[^}]*background: transparent;/);
   assert.doesNotMatch(themesCss, /html\[data-theme="glass"\] body\.dark/);
 
   // 行为验证：旧值 light/auto/未知值归一为 glass，dark 仍走 body.dark
