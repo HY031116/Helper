@@ -17,7 +17,7 @@
 
 ## 下载与运行
 
-从 [Releases](https://github.com/HY031116/Helper/releases) 下载最新版（当前 `v0.3.1`）的 `WorkHelper-*.win-x64.zip`。
+从 [Releases](https://github.com/HY031116/Helper/releases) 下载最新版（当前 `v0.3.2`）的 `WorkHelper-*.win-x64.zip`。
 **完整解压到新文件夹后再运行 `WorkHelper.exe`**，不要在 ZIP 内直接运行。可用 `SHA256SUMS.txt` 校验。Windows x64 便携包，无安装器、未提供代码签名。
 
 数据目录为 `%APPDATA%/work-helper/data`，替换程序文件不会迁移或删除现有数据。

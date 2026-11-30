@@ -1149,7 +1149,7 @@ function renderSettings() {
       <button type="button" class="btn mini icon-text" id="btn-ai-save" data-settings-scope="ai">${uiIcon('save')}<span>保存 AI 配置</span></button>
     </div>
     <div class="set-row mcp-row">
-      <div><div class="sr-t">MCP 服务（供其他 AI agent 调用）</div><div class="sr-d" id="mcp-desc">开启后，本机其他 AI agent 可经 MCP 读写待办、备忘录、日计划与报告，共 ${mcpStatus && mcpStatus.toolCount ? mcpStatus.toolCount : 32} 个工具。只监听 127.0.0.1 并校验 token，删除等破坏性操作仍需二次确认。内容会经对方 agent 离开本机，请只连接你信任的客户端。</div></div>
+      <div><div class="sr-t">MCP 服务（供其他 AI agent 调用）</div><div class="sr-d" id="mcp-desc">开启后，本机其他 AI agent 可经 MCP 读写待办、备忘录、日计划与报告，${mcpStatus && mcpStatus.toolCount ? `共 ${mcpStatus.toolCount} 个工具` : '工具清单以应用内为准'}。只监听 127.0.0.1 并校验 token，删除等破坏性操作仍需二次确认。内容会经对方 agent 离开本机，请只连接你信任的客户端。</div></div>
       <button type="button" class="switch ${s.mcpEnabled ? 'on' : ''}" id="mcp-enabled" role="switch" aria-checked="${!!s.mcpEnabled}" aria-label="MCP 服务" aria-describedby="mcp-desc" data-settings-scope="mcp"></button>
     </div>
     <div class="set-row">

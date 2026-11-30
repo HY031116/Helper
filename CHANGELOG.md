@@ -2,10 +2,13 @@
 
 本文件记录用户可见的版本变更。开发过程与验收细节见 [轻量化验收记录](docs/lightweight-validation.md)，完整发布说明与下载包见 [Releases](https://github.com/HY031116/Helper/releases)。
 
-## [未发布]
+## [0.3.2] - 2026-11-30
+
+反馈入口与仓库维护更新，任务数据格式和本地存储保持不变。
 
 - 设置页新增「关于与反馈」：可打开 GitHub 反馈页面、复制反馈链接、复制脱敏诊断文本或保存为 JSON 文件；诊断信息不含待办标题、备忘录、密钥、token 与数据路径。
 - 新增 Issue / PR 模板与 CI 测试工作流；MCP 文档不再写死工具数量。
+- 新增 README、MIT LICENSE 与 CHANGELOG。
 
 ## [0.3.1] - 2026-11-30
 
@@ -29,5 +32,6 @@
 - 保留重复任务、提醒、回收站、确认、撤销、托盘、快捷键和本地优先数据存储。
 - MCP 默认关闭，可在设置启用；当前工具数量为 13 个，旧版 32 工具中的已下线工具不再可调用。
 
+[0.3.2]: https://github.com/HY031116/Helper/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/HY031116/Helper/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/HY031116/Helper/releases/tag/v0.3.0
