@@ -446,7 +446,7 @@ test('今天页就地快捕获：输入框与按钮就位，忙碌后恢复按�
 test('待办写入成功与列表刷新失败使用独立反馈', () => {
   assert.match(app, /async function refreshTasksAfterMutation\(message\)[\s\S]*toast\(`\$\{message\}：\$\{error\.message\}`, 5000, null, 'warn'\)/);
 
-  const quickFlow = app.match(/async function createQuickTask\(\) \{([\s\S]*?)\n  \}\n  \$\('#quick-input'\)/)[1];
+  const quickFlow = app.match(/async function createQuickTask\(\) \{([\s\S]*?)\r?\n  \}\r?\n  \$\('#quick-input'\)/)[1];
   assert.ok(quickFlow.indexOf('toast(`已创建') < quickFlow.indexOf("await refreshTasksAfterMutation('待办已创建，但列表刷新失败')"));
   assert.match(quickFlow, /catch \(err\) \{\s*toast\('创建失败：'/);
 
@@ -1856,11 +1856,12 @@ test('设置页提供章节导航并将焦点送到真实内容分组', () => {
   assert.match(app, /content\.addEventListener\('scroll', \(\) =>/);
   assert.match(app, /button\.classList\.toggle\('active', active\)/);
   assert.match(app, /setSettingsNavActive\(targetId\);/);
-  assert.strictEqual((app.match(/class="settings-nav-item[^>]+tabindex="-1"/g) || []).length, 3);
+  assert.strictEqual((app.match(/class="settings-nav-item[^>]+tabindex="-1"/g) || []).length, 4);
   assert.match(app, /settings-body \.settings-nav'\)\?\.addEventListener\('keydown', onSettingsNavKeyDown\)/);
   assert.match(app, /function onSettingsNavKeyDown\(event\)/);
   assert.match(app, /id="settings-assistant" tabindex="-1" aria-labelledby="settings-assistant-title"/);
   assert.match(app, /id="settings-shortcuts" tabindex="-1" aria-labelledby="settings-shortcuts-title"/);
+  assert.match(app, /id="settings-feedback" tabindex="-1" aria-labelledby="settings-feedback-title"/);
   assert.match(app, /id="settings-danger" tabindex="-1" aria-labelledby="settings-danger-title"/);
   assert.match(css, /\.settings-nav \{[^}]*position: sticky;[^}]*overflow-x: auto;/);
   assert.match(css, /\.settings-nav-item\.active \{[^}]*border-bottom-color: var\(--accent2\);/);
@@ -1985,6 +1986,46 @@ test('设置操作失败时恢复原状态并结束忙碌反馈', () => {
   assert.doesNotMatch(app, /id="btn-pick-dir"/);
   assert.doesNotMatch(main, /ipcMain\.handle\('data:pickDir'/);
   assert.doesNotMatch(preload, /pickDir: \(\) => ipcRenderer\.invoke\('data:pickDir'\)/);
+});
+
+test('关于与反馈：设置入口、IPC 三处接线与脱敏边界一致', () => {
+  const feedbackSource = fs.readFileSync(path.join(ROOT, 'src/main/feedback.js'), 'utf8');
+
+  // 设置页入口与章节
+  assert.ok(app.includes('data-settings-target="settings-feedback"'));
+  assert.ok(app.includes('<section class="set-group" id="settings-feedback"'));
+  assert.ok(app.includes('id="feedback-version" role="status" aria-live="polite"'));
+  assert.ok(app.includes('id="feedback-preview"'));
+  assert.ok(app.includes('aria-label="反馈内容预览"'));
+  for (const id of ['btn-feedback-issues', 'btn-feedback-link', 'btn-feedback-copy', 'btn-feedback-save']) {
+    assert.ok(app.includes(`id="${id}"`), `缺少按钮 ${id}`);
+    assert.ok(app.includes(`id="${id}" data-settings-scope="feedback"`), `${id} 未纳入互斥锁`);
+  }
+  assert.match(app, /async function refreshFeedbackVersion\(\)/);
+  assert.match(app, /refreshFeedbackVersion\(\);/);
+
+  // 渲染端只走 preload API
+  for (const method of ['getDiagnostics', 'buildText', 'buildIssueLink', 'openIssues', 'copyText', 'saveDiagnostics']) {
+    assert.ok(app.includes(`window.api.feedback.${method}`), `渲染端未调用 feedback.${method}`);
+    assert.ok(preload.includes(`${method}: (`) || preload.includes(`${method}: ()`), `preload 未暴露 feedback.${method}`);
+  }
+  assert.doesNotMatch(app, /require\(['"]fs['"]\)/);
+
+  // 主进程三处接线：模块、handler、剪贴板与保存文件
+  assert.match(main, /require\('\.\/main\/feedback'\)/);
+  for (const channel of ['getDiagnostics', 'buildText', 'buildIssueLink', 'openIssues', 'copyText', 'saveDiagnostics']) {
+    assert.ok(main.includes(`ipcMain.handle('feedback:${channel}'`), `主进程缺少 feedback:${channel}`);
+  }
+  assert.match(main, /shell\.openExternal\(feedback\.ISSUES_URL\)/);
+  assert.match(main, /clipboard\.writeText\(prepared\)/);
+  assert.match(main, /fs\.promises\.writeFile\(res\.filePath/);
+  assert.match(main, /store\.getSettings\(\)/);
+
+  // 纯逻辑模块不碰 Electron，且反馈链接指向固定地址
+  assert.doesNotMatch(feedbackSource, /require\(['"]electron['"]\)/);
+  assert.match(feedbackSource, /ISSUES_URL = 'https:\/\/github\.com\/HY031116\/Helper\/issues\/new\/choose'/);
+  assert.doesNotMatch(feedbackSource, /aiApiKey/);
+  assert.doesNotMatch(feedbackSource, /aiBaseUrl/);
 });
 
 test('设置同组操作共享互斥锁并在完成后恢复全部控件', async () => {

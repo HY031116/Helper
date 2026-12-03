@@ -28,11 +28,13 @@
 - `src/main.js`：Electron 主进程、窗口、托盘、提醒、快捷键和 IPC 注册。
 - `src/main/store.js`：本地 JSON 数据、任务领域逻辑、备份与导出。
 - `src/main/ai.js`：规则解析、AI 意图执行、真实模型接入与安全边界。
+- `src/main/feedback.js`：反馈链接与诊断信息的纯逻辑，白名单字段，不依赖 Electron。
 - `src/preload.js`：渲染进程可访问的最小 IPC 桥接层。
 - `src/renderer/`：主工作台界面与交互。
 - `src/renderer/pet/`：桌宠窗口与资源。
 - `tests/ai-project.test.js`：数据层和 AI 行为测试。
 - `tests/renderer-ui.test.js`：界面结构、可访问性和关键状态测试。
+- `tests/feedback.test.js`：诊断信息脱敏、反馈链接与剪贴板清洗测试。
 
 ## 开发命令
 
