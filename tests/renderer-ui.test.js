@@ -2935,6 +2935,39 @@ test('P2 收口：主题令牌完整、模态背景 inert、键盘导航与异�
   assert.match(petApp, /\.closest\('\.pet-wrap, \.pet-menu, \.pet-bubble, button'\)/);
 });
 
+test('清单页默认收起已完成待办，手动切换后可见，搜索仍能找到', () => {
+  const list = { innerHTML: '', insertAdjacentHTML(position, html) { this.innerHTML += html; } };
+  const sub = { textContent: '' };
+  const button = { textContent: '', attrs: {}, setAttribute(name, value) { this.attrs[name] = value; } };
+  const input = { value: '' };
+  const run = loadRendererRuntime({
+    '#tasks-list': list, '#list-sub': sub, '#task-show-done': button, '#search-input': input
+  });
+  run(`tasks = [
+    { id: 1, title: '未完成事项', status: 'todo', pri: 2, due: null, createdAt: 1 },
+    { id: 2, title: '已完成事项', status: 'done', pri: 2, due: null, createdAt: 1 }
+  ]; currentSearch = ''; showDoneTasks = false; renderTasks()`);
+  assert.doesNotMatch(list.innerHTML, /已完成事项/);
+  assert.strictEqual(button.attrs['aria-pressed'], 'false');
+
+  run(`showDoneTasks = true; renderTasks()`);
+  assert.match(list.innerHTML, /已完成事项/);
+  assert.strictEqual(button.textContent, '隐藏已完成');
+  assert.strictEqual(button.attrs['aria-pressed'], 'true');
+
+  run(`showDoneTasks = false; currentSearch = '已完成'; renderTasks()`);
+  assert.match(list.innerHTML, /已完成事项/);
+});
+
+test('备忘录工作区跟随主题令牌，正文不再套可见边框', () => {
+  const themesCss = fs.readFileSync(path.join(ROOT, 'src/renderer/css/themes.css'), 'utf8');
+  assert.match(css, /\.memo-content \{[\s\S]*?border: 0;[\s\S]*?background: transparent;/);
+  assert.match(css, /\.memo-sidebar \{[\s\S]*?background: transparent;/);
+  assert.match(css, /\.fchip\.active \{[\s\S]*?rgba\(var\(--accent2-rgb\), 0\.16\)/);
+  assert.match(themesCss, /html\[data-theme="glass"\][\s\S]*?\.memo-workspace[\s\S]*?backdrop-filter: blur/);
+  assert.match(themesCss, /html\[data-theme="mono"\][\s\S]*?\.memo-workspace \{ box-shadow: none;/);
+});
+
 test('记录视图：报告可回看往期、切换周期并复制下载，下一期不越过本期', async () => {
   const listener = () => ({ addEventListener(event, handler) { this.handler = handler; } });
   const body = { innerHTML: '', querySelectorAll: () => [] };

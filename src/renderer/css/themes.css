@@ -132,6 +132,17 @@ html[data-theme="glass"] body:not(.dark) .toolbar {
   border-bottom: 0;
 }
 
+/* 备忘录工作区跟随玻璃语言：半透明磨砂面板，侧栏透出同一层背景 */
+html[data-theme="glass"] body:not(.dark) .memo-workspace {
+  background: rgba(255, 255, 255, 0.42);
+  backdrop-filter: blur(22px) saturate(1.5);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+  border-color: rgba(255, 255, 255, 0.55);
+  box-shadow: 0 8px 32px rgba(76, 111, 255, 0.10);
+}
+html[data-theme="glass"] body:not(.dark) .memo-sidebar { background: rgba(255, 255, 255, 0.22); border-right-color: rgba(255, 255, 255, 0.45); }
+html[data-theme="glass"] body:not(.dark) .memo-list-item.active { background: rgba(255, 255, 255, 0.5); }
+
 /* 设置页：章节导航不再盖一块实色，输入控件与开关跟随玻璃主题 */
 html[data-theme="glass"] body:not(.dark) .settings-nav {
   position: static;
@@ -252,5 +263,8 @@ html[data-theme="mono"] body:not(.dark) .view-head { border-bottom: 1px solid va
 html[data-theme="mono"] body:not(.dark) .view-head h2::before { display: none; }
 html[data-theme="mono"] body:not(.dark) .set-group { border-top: 1px solid var(--rule); }
 html[data-theme="mono"] body:not(.dark) .ai-chat { background-image: none; }
+/* 单色备忘录：纯白面板 + 发丝线，去阴影，和清单保持同一层级 */
+html[data-theme="mono"] body:not(.dark) .memo-workspace { box-shadow: none; border-radius: 10px; }
+html[data-theme="mono"] body:not(.dark) .memo-sidebar { background: var(--bg3); }
 /* 完成勾选框从圆章变回方框，呼应克制几何 */
 html[data-theme="mono"] body:not(.dark) .task-check { border-radius: 4px; }

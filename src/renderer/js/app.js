@@ -14,6 +14,7 @@ let mcpStatus = null;
 let currentView = 'today';
 const viewScrollPositions = new Map();
 let listTab = 'tasks'; // 清单页内部分区：tasks | memos
+let showDoneTasks = false; // 清单页默认只显示未完成待办
 let currentSearch = '';
 let editingTask = null; // 正在编辑的待办（null = 新建）
 let taskReorderBusy = false;
@@ -834,7 +835,14 @@ async function createTodayQuickTask() {
 
 /* ---------- 视图：清单（待办） ---------- */
 function renderTasks() {
-  let list = tasks.filter((t) => !t._deleted);
+  // 已完成默认收起；搜索时仍然纳入，避免搜到一半突然找不到
+  let list = tasks.filter((t) => !t._deleted && (showDoneTasks || currentSearch || t.status !== 'done'));
+  const showDoneButton = $('#task-show-done');
+  if (showDoneButton) {
+    showDoneButton.textContent = showDoneTasks ? '隐藏已完成' : '显示已完成';
+    showDoneButton.setAttribute('aria-pressed', String(showDoneTasks));
+    showDoneButton.title = showDoneTasks ? '隐藏已完成的待办' : '显示已完成的待办';
+  }
   // 搜索：标题/描述/标签/项目关键词
   if (currentSearch) {
     const q = currentSearch.toLowerCase();
@@ -4222,6 +4230,10 @@ function bindEvents() {
   // 搜索
   $('#search-input').addEventListener('input', (e) => {
     currentSearch = e.target.value.trim();
+    renderTasks();
+  });
+  $('#task-show-done')?.addEventListener('click', () => {
+    showDoneTasks = !showDoneTasks;
     renderTasks();
   });
 
