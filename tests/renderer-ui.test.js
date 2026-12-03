@@ -427,6 +427,22 @@ test('快速添加同时支持按钮和回车，并防止重复提交', () => {
   assert.strictEqual(button.textContent, '快速添加');
 });
 
+test('今天页就地快捕获：输入框与按钮就位，忙碌后恢复按钮原文字', () => {
+  assert.match(html, /<div class="today-quick">\s*<input id="today-quick-input" aria-label="快速记下待办"/);
+  assert.match(html, /<button type="button" class="btn mini" id="today-quick-add">记下<\/button>/);
+  assert.match(app, /async function createTodayQuickTask\(\)/);
+  assert.match(app, /#today-quick-add'\)\?\.addEventListener\('click', createTodayQuickTask\)/);
+  assert.match(app, /e\.key !== 'Enter' \|\| e\.isComposing/);
+
+  const input = { readOnly: false, attrs: {}, setAttribute(name, value) { this.attrs[name] = value; } };
+  const button = { disabled: false, dataset: {}, attrs: {}, textContent: '记下', setAttribute(name, value) { this.attrs[name] = value; } };
+  const run = loadRendererRuntime({ __testValues: { input, button } });
+  run(`setQuickCreateBusy(testValues.input, testValues.button, true)`);
+  assert.strictEqual(button.textContent, '添加中…');
+  run(`setQuickCreateBusy(testValues.input, testValues.button, false)`);
+  assert.strictEqual(button.textContent, '记下');
+});
+
 test('待办写入成功与列表刷新失败使用独立反馈', () => {
   assert.match(app, /async function refreshTasksAfterMutation\(message\)[\s\S]*toast\(`\$\{message\}：\$\{error\.message\}`, 5000, null, 'warn'\)/);
 
@@ -1673,7 +1689,7 @@ test('窗口控件和待办弹窗提供明确语义与小窗布局', () => {
   assert.match(css, /\.tb-btn \.ui-icon \{ width: 13px; height: 13px; \}/);
   assert.match(css, /#m-due-clear \{ width: 30px; height: 30px; flex: 0 0 30px;/);
   assert.match(app, /#m-close'\)\.addEventListener\('click', requestCloseModal\)/);
-  assert.match(app, /returnFocus\.isConnected && !returnFocus\.closest\('\.hidden'\)/);
+  assert.match(app, /returnFocus\.isConnected && usable\(returnFocus\)/);
   assert.match(app, /setAttribute\('aria-label', maximized \? '还原窗口' : '最大化窗口'\)/);
   assert.match(css, /@media \(max-width: 560px\)[\s\S]*?\.m-row \{ flex-direction: column; gap: 0; \}/);
   assert.match(css, /\.modal > h5 \{ margin-bottom: 14px; \}/);
@@ -1932,6 +1948,22 @@ test('启动和异步数据读取提供加载、降级与重试状态', () => {
   assert.match(css, /@keyframes loadSpin/);
   assert.match(main, /--work-helper-data-dir=/);
   assert.match(main, /app\.setPath\('userData', isolatedRoot\)/);
+});
+
+test('今天页把不在今日到期的进行中待办放到第一屏', () => {
+  const list = { innerHTML: '' };
+  const dateEl = { textContent: '' };
+  const subEl = { textContent: '' };
+  const run = loadRendererRuntime({ '#today-list': list, '#today-date': dateEl, '#today-sub': subEl });
+  run(`tasks = [
+    { id: 1, title: '正在写的方案', status: 'doing', due: null, pri: 2, createdAt: 1 },
+    { id: 2, title: '远期的准备', status: 'todo', due: '2099-01-01 10:00', pri: 3, createdAt: 1 }
+  ]; currentView = 'today'; renderToday()`);
+  assert.match(list.innerHTML, /today-group doing/);
+  assert.match(list.innerHTML, /进行中/);
+  assert.match(list.innerHTML, /正在写的方案/);
+  assert.doesNotMatch(list.innerHTML, /远期的准备/);
+  assert.match(subEl.textContent, /1 进行中/);
 });
 
 test('设置操作失败时恢复原状态并结束忙碌反馈', () => {
@@ -2812,9 +2844,12 @@ test('记录视图运行态：数字卡、时间线、补充入口与报告失�
   const body = { innerHTML: '', querySelectorAll: () => [] };
   const reportButton = { addEventListener(event, handler) { this.handler = handler; } };
   const output = { textContent: '' };
+  const noopTarget = { addEventListener() {}, classList: { remove() {}, add() {} } };
   const run = loadRendererRuntime({
     '#records-body': body, '#records-sub': { textContent: '' },
-    '#record-period': { value: 'daily' }, '#record-report': reportButton, '#record-report-output': output,
+    '#record-period': { value: 'daily', addEventListener() {} }, '#record-prev': noopTarget, '#record-next': noopTarget, '#record-today': noopTarget,
+    '#record-report': reportButton, '#record-report-output': output,
+    '#record-report-wrap': noopTarget, '#record-copy': noopTarget, '#record-download': noopTarget,
     __window: { api: { worklog: { get: async () => ({ '2026-11-12': { items: [{ id:1, type:'task_done', title:'时间线快照', at:1 }, { id:2, type:'note', title:'补充测试', note:'补充测试', at:2 }] } }) }, data: { report: async () => '工作记录日报' } } }
   });
   await run("currentView = 'records'; renderRecords()");
@@ -2827,4 +2862,80 @@ test('记录视图运行态：数字卡、时间线、补充入口与报告失�
   await reportButton.handler({ target });
   assert.strictEqual(output.textContent, '工作记录日报');
   assert.strictEqual(target.disabled, false);
+});
+
+test('P2 收口：主题令牌完整、模态背景 inert、键盘导航与异步恢复就位', () => {
+  const themesCss = fs.readFileSync(path.join(ROOT, 'src/renderer/css/themes.css'), 'utf8');
+  assert.doesNotMatch(css, /var\(--text\)|var\(--border\)/);
+  assert.match(css, /--accent2-hover:\s*#27567F/);
+  assert.match(themesCss, /--accent2-hover:\s*#3D5BE0/);
+  assert.match(themesCss, /--accent2-hover:\s*#1D4ED8/);
+  assert.match(css, /\.btn:hover \{ background: var\(--accent2-hover\)/);
+
+  assert.match(app, /function syncModalBackground\(\)/);
+  assert.match(app, /\['\.titlebar', '\.layout'\]\.forEach/);
+  assert.match(app, /!node\.closest\('\[inert\]'\)/);
+
+  assert.match(app, /\.list-tabs'\)\?\.addEventListener\('keydown'/);
+  assert.match(app, /memoFilterWrap\.addEventListener\('keydown'/);
+  assert.match(app, /node\.tabIndex = node\.getAttribute\('aria-pressed'\) === 'true' \? 0 : -1/);
+
+  assert.match(petPanelApp, /\} finally \{\s*setOverviewBusy\(false, control\);/);
+  assert.match(petPanelApp, /actions\.remove\(\)/);
+  assert.match(main, /function closePetPanelAndRestoreFocus\(\)/);
+
+  assert.match(app, /正在读取工作记录/);
+  assert.match(app, /if \(focusedId\) \$\('#' \+ focusedId\)\?\.focus/);
+
+  assert.match(main, /setIgnoreMouseEvents\(true, \{ forward: true \}\)/);
+  assert.match(main, /ipcMain\.handle\('pet:setClickThrough'[\s\S]*?setIgnoreMouseEvents\(!!ignore, \{ forward: true \}\)/);
+  assert.match(preload, /setClickThrough: \(ignore\) => ipcRenderer\.invoke\('pet:setClickThrough'/);
+  assert.match(petApp, /document\.elementFromPoint\(e\.clientX, e\.clientY\)/);
+  assert.match(petApp, /\.closest\('\.pet-wrap, \.pet-menu, \.pet-bubble, button'\)/);
+});
+
+test('记录视图：报告可回看往期、切换周期并复制下载，下一期不越过本期', async () => {
+  const listener = () => ({ addEventListener(event, handler) { this.handler = handler; } });
+  const body = { innerHTML: '', querySelectorAll: () => [] };
+  const period = listener(), prev = listener(), next = listener(), today = listener();
+  const copy = listener(), download = listener(), reportButton = listener();
+  const output = { textContent: '' };
+  const wrap = { classList: { remove() { wrap.shown = true; }, add() {} } };
+  const calls = [];
+  const run = loadRendererRuntime({
+    '#records-body': body, '#records-sub': { textContent: '' },
+    '#record-period': period, '#record-prev': prev, '#record-next': next, '#record-today': today,
+    '#record-report': reportButton, '#record-report-output': output, '#record-report-wrap': wrap,
+    '#record-copy': copy, '#record-download': download,
+    __window: { api: { worklog: { get: async () => ({}) }, data: { report: async input => { calls.push(input); return '报告正文'; } } } }
+  });
+  await run("currentView = 'records'; reportPeriod = 'daily'; reportOffset = 0; renderRecords()");
+  assert.match(body.innerHTML, /id="record-prev"/);
+  assert.match(body.innerHTML, /id="record-next"[^>]*disabled/);
+  assert.match(body.innerHTML, /id="record-copy"/);
+  assert.match(body.innerHTML, /id="record-download"/);
+  assert.match(body.innerHTML, /今天/);
+
+  await prev.handler();
+  await run("renderRecords()");
+  assert.strictEqual(await run('reportOffset'), -1);
+  assert.match(body.innerHTML, /昨天/);
+  await reportButton.handler({ target: { disabled: false } });
+  assert.strictEqual(calls[calls.length - 1].period, 'daily');
+  assert.strictEqual(calls[calls.length - 1].offset, -1);
+  assert.strictEqual(output.textContent, '报告正文');
+  assert.strictEqual(wrap.shown, true);
+
+  await next.handler();
+  await run("renderRecords()");
+  assert.strictEqual(await run('reportOffset'), 0);
+  await next.handler();
+  await run("renderRecords()");
+  assert.strictEqual(await run('reportOffset'), 0);
+
+  await period.handler({ target: { value: 'weekly' } });
+  await run("renderRecords()");
+  assert.strictEqual(await run('reportPeriod'), 'weekly');
+  assert.strictEqual(await run('reportOffset'), 0);
+  assert.match(body.innerHTML, /本周/);
 });

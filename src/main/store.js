@@ -25,6 +25,16 @@ const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
 const CHAT_FILE = path.join(DATA_DIR, 'chat.json');
 const AGENT_STATE_FILE = path.join(DATA_DIR, 'agent-state.json');
 const BACKUP_DIR = path.join(DATA_DIR, 'backups');
+// 跨文件提交日志：多文件写入先记录完整目标状态，崩溃后启动时重放
+const COMMIT_JOURNAL_FILE = path.join(DATA_DIR, '.commit-journal.json');
+const JOURNAL_TARGETS = new Map([
+  ['tasks.json', TASKS_FILE],
+  ['memos.json', MEMOS_FILE],
+  ['worklog.json', WORKLOG_FILE],
+  ['settings.json', SETTINGS_FILE],
+  ['chat.json', CHAT_FILE],
+  ['agent-state.json', AGENT_STATE_FILE]
+]);
 
 /* ---------- 工具 ---------- */
 function ensureDir(dir) {
@@ -37,7 +47,15 @@ function readJson(file, fallback) {
     const raw = fs.readFileSync(file, 'utf-8');
     return JSON.parse(raw);
   } catch (e) {
-    console.error('[store] 读取失败，使用默认值:', file, e.message);
+    // 不静默丢弃：把损坏文件留作现场，避免下次保存时用默认值覆盖掉全部数据
+    try {
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+      const kept = `${file}.corrupt-${stamp}`;
+      if (!fs.existsSync(kept)) fs.renameSync(file, kept);
+      console.error('[store] 数据文件损坏，已保留现场:', kept, e.message);
+    } catch (keepError) {
+      console.error('[store] 数据文件损坏，且无法保留现场:', file, keepError.message);
+    }
     return fallback;
   }
 }
@@ -47,6 +65,64 @@ function writeJson(file, data) {
   const tmp = file + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf-8');
   fs.renameSync(tmp, file); // 原子写入，避免写一半损坏
+}
+
+/**
+ * 跨文件提交：先把所有目标文件的完整内容写入日志，再逐个落盘，最后删除日志。
+ * 单个文件本身就是原子写入，不需要日志；多个文件才需要，避免崩溃时只写入其中一部分。
+ * 日志保留意味着上次提交未走完，下次启动会重放全部目标文件。
+ */
+function commitFiles(entries) {
+  const seen = new Set();
+  const targets = [];
+  for (const entry of entries) {
+    if (!entry || !entry.file || seen.has(entry.file)) continue;
+    seen.add(entry.file);
+    targets.push(entry);
+  }
+  if (!targets.length) return;
+  if (targets.length === 1) {
+    writeJson(targets[0].file, targets[0].data);
+    return;
+  }
+  writeJson(COMMIT_JOURNAL_FILE, {
+    version: 1,
+    createdAt: Date.now(),
+    files: targets.map((entry) => ({ name: path.basename(entry.file), data: entry.data }))
+  });
+  for (const entry of targets) writeJson(entry.file, entry.data);
+  // 不 try/catch：写入失败时保留日志，启动恢复会重放，不会被误判为已提交
+  fs.unlinkSync(COMMIT_JOURNAL_FILE);
+}
+
+/** 启动时重放未完成的多文件提交；只接受白名单内的文件名，避免日志被篡改后写任意路径 */
+function recoverPendingCommit() {
+  if (!fs.existsSync(COMMIT_JOURNAL_FILE)) return;
+  let journal;
+  try {
+    journal = JSON.parse(fs.readFileSync(COMMIT_JOURNAL_FILE, 'utf-8'));
+  } catch (error) {
+    // 日志读不出来就无法判断哪些文件已落盘，保留现场供人工恢复，避免盲目覆盖
+    try {
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+      const kept = `${COMMIT_JOURNAL_FILE}.corrupt-${stamp}`;
+      if (!fs.existsSync(kept)) fs.renameSync(COMMIT_JOURNAL_FILE, kept);
+      console.error('[store] 提交日志损坏，已保留现场并跳过自动恢复:', kept, error.message);
+    } catch (keepError) {
+      console.error('[store] 提交日志损坏，且无法保留现场:', error.message);
+    }
+    return;
+  }
+  const files = journal && Array.isArray(journal.files) ? journal.files : [];
+  let recovered = 0;
+  for (const entry of files) {
+    const target = entry && JOURNAL_TARGETS.get(entry.name);
+    if (!target) continue;
+    writeJson(target, entry.data);
+    recovered += 1;
+  }
+  try { fs.unlinkSync(COMMIT_JOURNAL_FILE); } catch (error) { /* 已被清理或无法删除 */ }
+  if (recovered) console.warn(`[store] 已重放未完成的提交，恢复 ${recovered} 个数据文件`);
 }
 
 function localDateKey(value) {
@@ -116,6 +192,8 @@ const agentTransactions = new Map();
 /* ---------- 初始化 ---------- */
 function init() {
   agentTransactions.clear();
+  // 必须在读取任何数据文件之前重放，否则可能读到提交中途的不一致状态
+  recoverPendingCommit();
   const savedLog = readJson(WORKLOG_FILE, null);
   worklog = savedLog && savedLog.days && typeof savedLog.days === 'object' ? savedLog : { version: 1, days: {}, seq: 0 };
   worklog.days = Object.fromEntries(Object.entries(worklog.days).filter(([date, day]) => /^\d{4}-\d{2}-\d{2}$/.test(date) && day && Array.isArray(day.items)));
@@ -399,9 +477,11 @@ function applyAgentDataState(snapshot) {
 }
 
 function persistAgentDataState() {
-  writeJson(WORKLOG_FILE, worklog);
-  writeJson(TASKS_FILE, tasks);
-  writeJson(MEMOS_FILE, memos);
+  commitFiles([
+    { file: WORKLOG_FILE, data: worklog },
+    { file: TASKS_FILE, data: tasks },
+    { file: MEMOS_FILE, data: memos }
+  ]);
 }
 
 function sameAgentDataState(left, right) {
@@ -455,8 +535,11 @@ function restoreAgentTransaction(transactionId) {
 }
 
 function saveTaskAndMemoState() {
-  saveTasks();
-  saveMemos();
+  commitFiles([
+    { file: WORKLOG_FILE, data: worklog },
+    { file: TASKS_FILE, data: tasks },
+    { file: MEMOS_FILE, data: memos }
+  ]);
 }
 
 function createAdditions(input) {
@@ -746,9 +829,16 @@ function nextDueForRepeat(repeat, due) {
   if (!repeat || !due) return null;
   const d = new Date(due.replace(' ', 'T') + ':00');
   if (isNaN(d.getTime())) return null;
-  if (repeat === 'daily') d.setDate(d.getDate() + 1);
-  else if (repeat === 'weekly') d.setDate(d.getDate() + 7);
-  else if (repeat === 'monthly') d.setMonth(d.getMonth() + 1);
+  const day = d.getDate();
+  if (repeat === 'daily') d.setDate(day + 1);
+  else if (repeat === 'weekly') d.setDate(day + 7);
+  else if (repeat === 'monthly') {
+    // 1 月 31 日 + 1 月不能被 JS 的 setMonth 滚到 3 月，按目标月最后一天收敛
+    d.setDate(1);
+    d.setMonth(d.getMonth() + 1);
+    const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    d.setDate(Math.min(day, lastDay));
+  }
   const pad = (n) => (n < 10 ? '0' + n : '' + n);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
@@ -758,15 +848,18 @@ function nextDueForRepeat(repeat, due) {
  * 返回 { task, next } next 为生成的下一次待办（可能为 null）
  */
 function findRepeatSuccessor(t, nextDue) {
+  // 已软删除的后继不再算有效链路：用户删掉下一次后，本次完成应重新生成，而不是让重复链断掉
+  const alive = (candidate) => candidate && !candidate._deleted;
   if (t.repeatNextId != null) {
-    const linked = tasks.find((candidate) => candidate.id === t.repeatNextId);
+    const linked = tasks.find((candidate) => candidate.id === t.repeatNextId && alive(candidate));
     if (linked) return linked;
   }
-  const linked = tasks.find((candidate) => candidate.repeatSourceId === t.id);
+  const linked = tasks.find((candidate) => candidate.repeatSourceId === t.id && alive(candidate));
   if (linked) return linked;
   if (!nextDue) return null;
   // 兼容升级前已经生成、但尚未写入链路字段的后继待办。
   return tasks.find((candidate) =>
+    alive(candidate) &&
     candidate.id !== t.id &&
     candidate.title === t.title &&
     candidate.due === nextDue &&
@@ -1088,19 +1181,24 @@ function restoreFromBackup(filePath) {
   // 重新计算最大 id
   seq = 100;
   tasks.forEach((t) => { if (t.id > seq) seq = t.id; });
-  saveTasks();
+  // 恢复是一次性替换多个文件，必须一起提交，不能让崩溃停在“待办已恢复、记录还是旧的”中间态
+  const writes = [
+    { file: WORKLOG_FILE, data: worklog },
+    { file: TASKS_FILE, data: tasks }
+  ];
   if (!Array.isArray(data) && Array.isArray(data.memos)) {
     memoSeq = 1000;
     memos = data.memos.map(normalizeMemo);
     memos.forEach((memo) => { if (memo.id > memoSeq) memoSeq = memo.id; });
-    saveMemos();
+    writes.push({ file: MEMOS_FILE, data: memos });
   }
   if (!Array.isArray(data) && data.agentState) {
     agentState = normalizeAgentState(data.agentState);
-    writeJson(AGENT_STATE_FILE, agentState);
   } else {
-    clearAgentState();
+    agentState = normalizeAgentState({});
   }
+  writes.push({ file: AGENT_STATE_FILE, data: agentState });
+  commitFiles(writes);
   // 旧备份里的 workflow 字段已随工作流模块下线：保留在备份文件中但不再恢复（hide-don't-delete）
   return { ok: true, count: tasks.length, memoCount: getAllMemos().length };
 }
@@ -1133,9 +1231,12 @@ function exportCSV() {
 
 /* ---------- 保存 ---------- */
 function saveTasks() {
-  if (!agentTransactionDepth) writeJson(WORKLOG_FILE, worklog);
+  // 事务进行中不落盘：否则会把尚未提交的工作记录先写出去，崩溃后与待办状态不一致
   if (agentTransactionDepth) return;
-  writeJson(TASKS_FILE, tasks);
+  commitFiles([
+    { file: WORKLOG_FILE, data: worklog },
+    { file: TASKS_FILE, data: tasks }
+  ]);
 }
 
 function saveMemos() {

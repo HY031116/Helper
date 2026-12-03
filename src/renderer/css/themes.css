@@ -25,6 +25,7 @@ html[data-theme="glass"] body:not(.dark) {
   --accent-hover: #B02820;
   --accent-rgb: 201, 47, 38;
   --accent2: #4C6FFF;
+  --accent2-hover: #3D5BE0;
   --accent2-rgb: 76, 111, 255;
   --ok: #1E8E4A;
   --ok-rgb: 30, 142, 74;
@@ -219,6 +220,7 @@ html[data-theme="mono"] body:not(.dark) {
   --accent-hover: #991B1B;
   --accent-rgb: 185, 28, 28;
   --accent2: #2563EB;
+  --accent2-hover: #1D4ED8;
   --accent2-rgb: 37, 99, 235;
   --ok: #047857;
   --ok-rgb: 4, 120, 87;

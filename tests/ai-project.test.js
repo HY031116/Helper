@@ -903,6 +903,26 @@ test('重复待办：每周待办顺延 7 天', () => {
   assert.strictEqual(res.next.due, '2026-08-25 18:00');
 });
 
+test('重复待办：月末待办按下个月最后一天收敛，不滚到下下个月', () => {
+  reset();
+  const t = store.createTask({ title: '月度结账', repeat: 'monthly', due: '2026-01-31 09:00' });
+  const res = store.completeTask(t.id);
+  assert.strictEqual(res.next.due, '2026-02-28 09:00');
+});
+
+test('重复待办：下一次被删除后再次完成会重新生成，链路不会断', () => {
+  reset();
+  const t = store.createTask({ title: '每日清理', repeat: 'daily', due: '2026-08-18 09:00' });
+  const first = store.completeTask(t.id);
+  store.deleteTask(first.next.id);
+  store.updateTask(t.id, { status: 'todo' });
+  const again = store.completeTask(t.id);
+  assert.ok(again.next, '应重新生成下一次待办');
+  assert.notStrictEqual(again.next.id, first.next.id);
+  assert.strictEqual(again.next.due, '2026-08-19 09:00');
+  assert.strictEqual(store.getAllTasks().filter((task) => task.repeatSourceId === t.id && !task._deleted).length, 1);
+});
+
 test('数据层：组合新增校验失败时不会写入任何内容', () => {
   reset();
   resetMemos();
@@ -4591,4 +4611,81 @@ test('工作记录：备份恢复兼容旧格式，当前备份包含时间线',
   store.removeWorklogNote('2026-11-12',note.id);
   store.restoreFromBackup(file);
   assert.ok(store.getWorklog('2026-11-12','2026-11-12')['2026-11-12'].items.some(item => item.id === note.id));
+});
+
+/* ---------- 崩溃安全：跨文件提交 ---------- */
+// store 在数据目录常量里锁定的是 mock app 路径；before() 之后才设置的环境变量不影响它
+const DIR = path.join(require('./helpers/mock-electron').mockApp.getPath('userData'), 'data');
+
+test('数据安全：正常的多文件提交完成后不残留提交日志', () => {
+  reset();
+  const journal = path.join(DIR, '.commit-journal.json');
+  store.createAdditions({
+    tasks: [{ title: '正常提交待办' }],
+    memos: [{ content: '正常提交备忘' }]
+  });
+  assert.strictEqual(fs.existsSync(journal), false);
+  assert.ok(store.getAllTasks().some((task) => task.title === '正常提交待办'));
+  assert.ok(store.getAllMemos().some((memo) => memo.content === '正常提交备忘'));
+  reset();
+});
+
+test('数据安全：多文件提交中途中断后，启动重放把待办和工作记录一起补齐', () => {
+  reset();
+  const tasksFile = path.join(DIR, 'tasks.json');
+  const journal = path.join(DIR, '.commit-journal.json');
+  const originalRename = fs.renameSync;
+  let threw = false;
+  fs.renameSync = function (from, to) {
+    if (!threw && String(to).endsWith('tasks.json')) {
+      threw = true;
+      throw new Error('模拟崩溃：待办落盘前中断');
+    }
+    return originalRename.apply(this, arguments);
+  };
+  try {
+    assert.throws(() => store.createTask({ title: '中断提交待办' }), /模拟崩溃/);
+    assert.strictEqual(fs.existsSync(journal), true);
+  } finally {
+    fs.renameSync = originalRename;
+  }
+  // 崩溃时磁盘上还没有新待办，但日志里已有完整的目标状态
+  const onDisk = JSON.parse(fs.readFileSync(tasksFile, 'utf-8'));
+  assert.strictEqual(onDisk.some((task) => task.title === '中断提交待办'), false);
+  store.init();
+  assert.strictEqual(fs.existsSync(journal), false);
+  assert.ok(store.getAllTasks().some((task) => task.title === '中断提交待办'));
+  reset();
+});
+
+test('数据安全：手工留下的提交日志在启动时重放，不接受白名单外的路径', () => {
+  reset();
+  const tasksFile = path.join(DIR, 'tasks.json');
+  const journal = path.join(DIR, '.commit-journal.json');
+  const expectedTasks = [{ id: 777, title: '重放的待办', status: 'todo', createdAt: 1 }];
+  fs.writeFileSync(journal, JSON.stringify({
+    version: 1,
+    files: [
+      { name: 'tasks.json', data: expectedTasks },
+      { name: '../evil.json', data: { evil: true } }
+    ]
+  }));
+  fs.writeFileSync(tasksFile, JSON.stringify([]));
+  store.init();
+  assert.strictEqual(fs.existsSync(journal), false);
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(tasksFile, 'utf-8')), expectedTasks);
+  assert.strictEqual(fs.existsSync(path.join(DIR, '..', 'evil.json')), false);
+  assert.ok(store.getAllTasks().some((task) => task.id === 777));
+  reset();
+});
+
+test('数据安全：损坏的数据文件保留现场，不被默认值静默覆盖', () => {
+  reset();
+  const memosFile = path.join(DIR, 'memos.json');
+  fs.writeFileSync(memosFile, '{bad json');
+  store.init();
+  const kept = fs.readdirSync(DIR).filter((name) => name.startsWith('memos.json.corrupt-'));
+  assert.ok(kept.length >= 1);
+  assert.strictEqual(fs.readFileSync(path.join(DIR, kept[0]), 'utf-8'), '{bad json');
+  reset();
 });

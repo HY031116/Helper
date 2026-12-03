@@ -329,6 +329,23 @@ function remind(data) {
   });
 })();
 
+/* ---------- 透明区域点击穿透 ---------- */
+(function () {
+  let ignoring = true;
+  const setThrough = (ignore) => {
+    if (ignore === ignoring) return;
+    ignoring = ignore;
+    window.api.pet.setClickThrough(ignore).catch(() => {});
+  };
+  document.addEventListener('mousemove', (e) => {
+    // forward:true 下窗口仍能收到移动事件，据此判断指针是否停在可见元素上
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    setThrough(!(el && el.closest('.pet-wrap, .pet-menu, .pet-bubble, button')));
+  });
+  if (typeof document.addEventListener === 'function') document.addEventListener('mouseleave', () => setThrough(true));
+  if (typeof window.addEventListener === 'function') window.addEventListener('blur', () => setThrough(true));
+})();
+
 /* ---------- 菜单 ---------- */
 petEl.addEventListener('click', async (e) => {
   e.stopPropagation();

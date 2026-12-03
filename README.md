@@ -17,7 +17,7 @@
 
 ## 下载与运行
 
-从 [Releases](https://github.com/HY031116/Helper/releases) 下载最新版（当前 `v0.3.1`）的 `WorkHelper-*.win-x64.zip`。
+从 [Releases](https://github.com/HY031116/Helper/releases) 下载最新版（当前 `v0.3.2`）的 `WorkHelper-*.win-x64.zip`。
 **完整解压到新文件夹后再运行 `WorkHelper.exe`**，不要在 ZIP 内直接运行。可用 `SHA256SUMS.txt` 校验。Windows x64 便携包，无安装器、未提供代码签名。
 
 数据目录为 `%APPDATA%/work-helper/data`，替换程序文件不会迁移或删除现有数据。
@@ -63,7 +63,7 @@ git diff --check
 - [产品需求与数据契约](docs/PRD.md)
 - [轻量化验收记录](docs/lightweight-validation.md)
 - [MCP 服务使用说明](MCP_GUIDE.md)
-- [版本说明](docs/release-0.3.1.md) · [0.3.0](docs/release-0.3.0.md)
+- [版本说明](docs/release-0.3.2.md) · [0.3.1](docs/release-0.3.1.md) · [0.3.0](docs/release-0.3.0.md)
 - [开发者/AI 代理协作约定](AGENTS.md) · [评估器说明](AGENT_EVALUATION.md)
 
 ## 隐私

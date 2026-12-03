@@ -56,7 +56,8 @@ function createMainWindow() {
     title: '工作台助手',
     icon: APP_ICON_PATH,
     frame: false, // 无原生标题栏，使用自定义标题栏（避免双份窗口管理按钮）
-    backgroundColor: '#ECEEEF',
+    // 按当前主题设置底色，避免 CSS 生效前闪一帧浅灰
+    backgroundColor: ({ dark: '#12171B', mono: '#FAFAFA', glass: '#EDF2FC' })[store.getSettings().theme] || '#ECEEEF',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -150,6 +151,7 @@ function createPetWindow() {
 
   petWindow.loadFile(path.join(__dirname, 'renderer', 'pet', 'pet.html'));
   petWindow.setAlwaysOnTop(true, 'screen-saver');
+  petWindow.setIgnoreMouseEvents(true, { forward: true });
   // 根据设置决定是否显示桌宠
   if (store.getSettings().petEnabled === false) {
     petWindow.hide();
@@ -218,16 +220,23 @@ function hidePetPanel() {
   if (petPanelWindow && !petPanelWindow.isDestroyed()) petPanelWindow.hide();
 }
 
+function closePetPanelAndRestoreFocus() {
+  hidePetPanel();
+  // 面板是独立窗口，隐藏后必须把键盘焦点交还给桌宠本体
+  if (petWindow && !petWindow.isDestroyed() && petWindow.isVisible()) petWindow.focus();
+}
+
 function clampPetPosition(pos) {
+  // 用桌宠中心点判断所属显示器，与 placePetPanel 一致；左上角判断会在跨屏边缘钳回主屏
   const point = {
-    x: Number.isFinite(pos?.x) ? Math.round(pos.x) : 0,
-    y: Number.isFinite(pos?.y) ? Math.round(pos.y) : 0
+    x: (Number.isFinite(pos?.x) ? Math.round(pos.x) : 0) + PET_WINDOW_SIZE.width / 2,
+    y: (Number.isFinite(pos?.y) ? Math.round(pos.y) : 0) + PET_WINDOW_SIZE.height / 2
   };
   const display = screen.getDisplayNearestPoint(point);
   const area = display.workArea;
   return {
-    x: Math.max(area.x, Math.min(area.x + area.width - PET_WINDOW_SIZE.width, point.x)),
-    y: Math.max(area.y, Math.min(area.y + area.height - PET_WINDOW_SIZE.height, point.y))
+    x: Math.max(area.x, Math.min(area.x + area.width - PET_WINDOW_SIZE.width, point.x - PET_WINDOW_SIZE.width / 2)),
+    y: Math.max(area.y, Math.min(area.y + area.height - PET_WINDOW_SIZE.height, point.y - PET_WINDOW_SIZE.height / 2))
   };
 }
 
@@ -328,8 +337,11 @@ function checkReminders() {
   tasks.forEach((t) => {
     if (!t.due || t.status === 'done' || t.status === 'archived') return;
     const dueDate = new Date(t.due.replace(' ', 'T') + ':00');
+    if (isNaN(dueDate.getTime())) return; // 旧数据里格式异常的 due 不应触发提醒
     const remindMs = (t.remind || 0) * 60000;
     const triggerAt = dueDate.getTime() - remindMs;
+    // 远超 24 小时的过期提醒不再补发，避免每次启动都用陈年待办刷通知
+    if (now.getTime() - triggerAt > 24 * 60 * 60 * 1000) return;
     // 若提醒时间已过（待办被顺延/修改后 due 在未来），清除已提醒标记，允许再次提醒
     if (triggerAt > now.getTime()) {
       remindedTaskIds.delete(t.id);
@@ -765,7 +777,7 @@ function registerIpc() {
   ipcMain.handle('pet:togglePanel', (e, mode) => {
     if (!petPanelWindow || petPanelWindow.isDestroyed()) createPetPanelWindow();
     if (petPanelWindow.isVisible()) {
-      hidePetPanel();
+      closePetPanelAndRestoreFocus();
       sendWhenReady(petWindow, 'pet-panel:visibility', false);
       return { ok: true, visible: false };
     }
@@ -786,11 +798,18 @@ function registerIpc() {
     return { ok: true, visible: true };
   });
   ipcMain.handle('pet:closePanel', () => {
-    hidePetPanel();
+    closePetPanelAndRestoreFocus();
     if (petWindow && !petWindow.isDestroyed()) petWindow.webContents.send('pet-panel:visibility', false);
     return { ok: true };
   });
   // 桌宠右键菜单
+  // 透明桌宠默认让鼠标穿透，只有指针停在可见元素上时才接管点击
+  ipcMain.handle('pet:setClickThrough', (e, ignore) => {
+    if (petWindow && !petWindow.isDestroyed()) {
+      petWindow.setIgnoreMouseEvents(!!ignore, { forward: true });
+    }
+    return { ok: true };
+  });
   ipcMain.handle('pet:contextMenu', () => {
     const menu = Menu.buildFromTemplate([
       { label: '打开工作台', click: () => showMainWindow() },

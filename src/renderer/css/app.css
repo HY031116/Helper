@@ -19,6 +19,7 @@
   --accent-hover: #A03627;
   --accent-rgb: 180, 68, 46;
   --accent2: #2E6390;
+  --accent2-hover: #27567F;
   --accent2-rgb: 46, 99, 144;
   --ok: #2F7A5C;
   --ok-rgb: 47, 122, 92;
@@ -879,6 +880,9 @@ html, body {
 
 /* 今日日期 */
 .today-date { font-size: 13px; font-weight: 400; color: var(--muted); }
+.today-quick { display:flex; gap:8px; align-items:center; margin:0 0 14px; }
+.today-quick input { flex:1; min-width:0; font:inherit; color:var(--ink); background:var(--bg2); border:1px solid var(--rule); border-radius:6px; padding:7px 10px; }
+.today-quick input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .quiet-time-controls { display: flex; align-items: flex-end; justify-content: flex-end; gap: 7px; flex-wrap: wrap; }
 .quiet-time-controls label { display: grid; gap: 3px; color: var(--muted); font-size: 9.5px; }
 .quiet-time-controls input { width: 96px; height: var(--control-sm); padding: 0 7px; border: 1px solid var(--rule); background: var(--bg2); color: var(--ink); font-family: var(--font-num); }
@@ -905,6 +909,8 @@ html, body {
 }
 .today-group.overdue::before { background: var(--danger); }
 .today-group.overdue { color: var(--danger); }
+.today-group.doing::before { background: var(--accent); }
+.today-group.doing { color: var(--accent); }
 .today-group strong {
   min-width: 18px;
   padding: 0 5px;
@@ -1004,7 +1010,7 @@ mark { background: rgba(var(--warn-rgb), 0.25); color: inherit; border-radius: 2
 .task-tools input::placeholder,
 .quick-add input::placeholder { color: var(--muted); }
 .task-tools #search-input:focus,
-.quick-add input:focus { border-color: var(--accent2); background: #FFFFFF; box-shadow: 0 0 0 3px rgba(var(--accent2-rgb), 0.14); }
+.quick-add input:focus { border-color: var(--accent2); background: var(--bg2); box-shadow: 0 0 0 3px rgba(var(--accent2-rgb), 0.14); }
 .quick-add { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
 .quick-preview {
   display: flex; align-items: center; gap: 8px; min-width: 0;
@@ -1037,7 +1043,7 @@ mark { background: rgba(var(--warn-rgb), 0.25); color: inherit; border-radius: 2
   box-shadow: none;
   letter-spacing: 0;
 }
-.btn:hover { background: #27567F; box-shadow: none; transform: translateY(-1px); }
+.btn:hover { background: var(--accent2-hover); box-shadow: none; transform: translateY(-1px); }
 .btn:active { transform: translateY(0) scale(0.98); box-shadow: none; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
 .btn[aria-busy="true"]:not(.is-stop) { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
@@ -2446,7 +2452,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 body.dark {
   --bg: #12171B; --bg2: #1A2026; --bg3: #161B20; --ink: #DDE3E7; --ink-rgb: 221, 227, 231; --ink2: #BEC7CD; --muted: #8A939B; --muted-rgb: 138, 147, 155;
   --rule: #2A333B; --rule2: rgba(111, 163, 207, 0.2);
-  --accent: #D3765F; --accent-hover: #DE8A76; --accent-rgb: 211, 118, 95; --accent2: #6FA3CF; --accent2-rgb: 111, 163, 207;
+  --accent: #D3765F; --accent-hover: #DE8A76; --accent-rgb: 211, 118, 95; --accent2: #6FA3CF; --accent2-hover: #4783B5; --accent2-rgb: 111, 163, 207;
   --ok: #57A183; --ok-rgb: 87, 161, 131; --warn: #C09A4A; --warn-rgb: 192, 154, 74; --danger: #D3765F; --danger-rgb: 211, 118, 95;
   --neutral: #8A939B; --surface-rgb: 26, 32, 38; --inverse: #12171B; --grad: #232A31;
   --toast-action: #E3A94E;
@@ -2471,7 +2477,6 @@ body.dark .cal-btn { background: var(--bg2); }
 body.dark .btn.ghost { background: rgba(var(--accent2-rgb), 0.14); }
 /* 暗室：制图蓝提暗一档，保住白字对比度 */
 body.dark .btn { background: #3F78A8; }
-body.dark .btn:hover { background: #4783B5; }
 body.dark .sidebar-create { background: transparent; border-color: rgba(var(--accent2-rgb), 0.5); color: var(--accent2); }
 body.dark .sidebar-create:hover { background: rgba(var(--accent2-rgb), 0.12); border-color: var(--accent2); }
 body.dark .msg.ai { background: transparent; border-left-color: rgba(var(--accent2-rgb), 0.48); }
@@ -2592,13 +2597,18 @@ body.dark .ai-head { background: var(--bg2); }
 .record-metrics div { padding:12px; background:var(--bg2); border-radius:8px; }
 .record-metrics strong,.record-metrics span { display:block; }
 .record-metrics strong { font-size:24px; }
-.record-day { padding:12px 0; border-bottom:1px solid var(--border); overflow-wrap:anywhere; }
+.record-day { padding:12px 0; border-bottom:1px solid var(--rule); overflow-wrap:anywhere; }
 .record-day form { display:flex; gap:8px; }
 .record-day input { min-width:0; flex:1; }
 .record-report pre { white-space:pre-wrap; overflow-wrap:anywhere; }
-@media(max-width:640px) { .record-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.report-controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.report-controls label { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+.report-period-label { min-width:0; color:var(--muted); font-variant-numeric:tabular-nums; }
+.report-output-wrap { border-top:1px solid var(--rule); margin-top:12px; padding-top:10px; }
+.report-output-actions { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
+@media(max-width:640px) { .record-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } .report-controls label { width:100%; } }
 
-.record-day button,.record-report button,.record-day input,.record-report select { font:inherit; color:var(--text); background:var(--bg2); border:1px solid var(--border); border-radius:6px; padding:7px 10px; }
+.record-day button,.record-report button,.record-day input,.record-report select { font:inherit; color:var(--ink); background:var(--bg2); border:1px solid var(--rule); border-radius:6px; padding:7px 10px; }
 .record-day button,.record-report button { cursor:pointer; }
 .record-day button:focus-visible,.record-report button:focus-visible,.record-day input:focus-visible,.record-report select:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .record-day p { padding:5px 0; }

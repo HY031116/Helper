@@ -138,8 +138,9 @@ async function openView(control, view) {
   } catch (error) {
     feedback.textContent = '暂时无法打开工作台，请重试。';
     feedback.classList.remove('hidden');
-    setOverviewBusy(false, control);
     control.focus();
+  } finally {
+    setOverviewBusy(false, control);
   }
 }
 
@@ -255,7 +256,11 @@ function addActions(message, items, label) {
     if (item.primary) button.classList.add('primary');
     button.addEventListener('click', async () => {
       actions.querySelectorAll('button').forEach((control) => { control.disabled = true; });
-      try { await item.run(); } catch (error) {
+      try {
+        await item.run();
+        // 已消费的操作条直接移除，避免请求结束时被 setChatBusy(false) 重新启用而重复执行
+        actions.remove();
+      } catch (error) {
         actions.querySelectorAll('button').forEach((control) => { control.disabled = false; });
         chatState.textContent = error.message || '操作没有完成，请重试';
       }

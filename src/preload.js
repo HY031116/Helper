@@ -115,7 +115,8 @@ contextBridge.exposeInMainWorld('api', {
     openView: (view) => ipcRenderer.invoke('pet:openView', view),
     openTask: (taskId) => ipcRenderer.invoke('pet:openTask', taskId),
     contextMenu: () => ipcRenderer.invoke('pet:contextMenu'),
-    setVisible: (visible) => ipcRenderer.invoke('pet:setVisible', visible)
+    setVisible: (visible) => ipcRenderer.invoke('pet:setVisible', visible),
+    setClickThrough: (ignore) => ipcRenderer.invoke('pet:setClickThrough', !!ignore)
   },
   /* 窗口 */
   window: {

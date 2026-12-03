@@ -233,6 +233,17 @@ function scheduleToastDismiss(element, milliseconds) {
   element._dismissTimer = setTimeout(() => dismissToast(element), milliseconds);
 }
 
+function syncModalBackground() {
+  const open = ['#modal-mask', '#confirm-mask'].some((selector) => {
+    const el = $(selector);
+    return el && el.inert === false && !el.classList.contains('hidden');
+  });
+  ['.titlebar', '.layout'].forEach((selector) => {
+    const el = $(selector);
+    if (el) el.inert = open;
+  });
+}
+
 function showModalMask(mask) {
   if (!mask) return;
   if (mask._hideTimer) clearTimeout(mask._hideTimer);
@@ -240,6 +251,7 @@ function showModalMask(mask) {
   mask.classList.remove('hidden', 'is-closing');
   mask.setAttribute('aria-hidden', 'false');
   mask.inert = false;
+  syncModalBackground();
 }
 
 function hideModalMask(mask, onHidden) {
@@ -250,6 +262,7 @@ function hideModalMask(mask, onHidden) {
   if (mask._hideTimer) clearTimeout(mask._hideTimer);
   mask.setAttribute('aria-hidden', 'true');
   mask.inert = true;
+  syncModalBackground();
   const finish = () => {
     mask._hideTimer = null;
     mask.classList.remove('is-closing');
@@ -421,11 +434,15 @@ function confirmDialog(message, onOk, okText) {
     errorBox.textContent = '';
     errorBox.classList.add('hidden');
     hideModalMask(mask, () => {
+      const usable = (node) => node && !node.disabled && !node.closest('.hidden') && !node.closest('[inert]');
       const target = typeof focusTarget === 'string' ? $(focusTarget) : null;
-      if (target && !target.disabled && !target.closest('.hidden')) {
+      if (usable(target)) {
         target.focus({ preventScroll: true });
-      } else if (returnFocus && returnFocus.isConnected && !returnFocus.closest('.hidden')) {
+      } else if (returnFocus && returnFocus.isConnected && usable(returnFocus)) {
         returnFocus.focus({ preventScroll: true });
+      } else {
+        // 嵌套确认关闭后原来的待办弹窗已 inert，退回页面上始终可用的安全控件
+        $('#sidebar-new')?.focus({ preventScroll: true });
       }
     });
   }
@@ -645,7 +662,13 @@ function setQuickCreateBusy(input, button, busy) {
   input.setAttribute('aria-busy', String(busy));
   button.disabled = busy;
   button.setAttribute('aria-busy', String(busy));
-  button.textContent = busy ? '添加中…' : '快速添加';
+  const labels = button.dataset || (button.dataset = {});
+  if (busy) {
+    if (labels.idleLabel == null) labels.idleLabel = button.textContent;
+    button.textContent = '添加中…';
+  } else {
+    button.textContent = labels.idleLabel || '快速添加';
+  }
 }
 
 function scheduleQuickPreview(raw) {
@@ -726,6 +749,8 @@ function renderToday() {
   const all = tasks.filter((t) => !t._deleted);
   const overdue = all.filter((t) => t.status !== 'done' && t.status !== 'archived' && isOverdue(t.due, t.status));
   const todays = all.filter((t) => t.status !== 'done' && t.status !== 'archived' && isToday(t.due) && !isOverdue(t.due, t.status));
+  // 进行中但不在今天到期的事项也要出现在第一屏，否则开始做之后就从「今天」消失了
+  const inProgress = all.filter((t) => t.status === 'doing' && !isOverdue(t.due, t.status) && !isToday(t.due));
   // 今日完成：按 completedAt 统计
   const now = new Date();
   const pad = (n) => (n < 10 ? '0' + n : '' + n);
@@ -733,6 +758,7 @@ function renderToday() {
   const doneToday = all.filter((t) => t.status === 'done' && t.completedAt && localDateKey(t.completedAt) === todayKey);
   overdue.sort((a, b) => b.pri - a.pri);
   todays.sort((a, b) => b.pri - a.pri);
+  inProgress.sort((a, b) => b.pri - a.pri);
 
   // 今日日期标题
   const weekNames = ['日', '一', '二', '三', '四', '五', '六'];
@@ -740,6 +766,10 @@ function renderToday() {
   $('#today-date').textContent = dateTitle;
 
   let html = '';
+  if (inProgress.length) {
+    html += `<div class="today-group doing"><span>进行中</span><strong>${inProgress.length}</strong></div>`;
+    html += inProgress.map(rowHTML).join('');
+  }
   if (overdue.length) {
     html += `<div class="today-group overdue"><span>已过期</span><strong>${overdue.length}</strong></div>`;
     html += overdue.map((t) => rowHTML(t) + `<div class="overdue-actions" data-id="${t.id}"><button type="button" class="btn mini" data-postpone="1">顺延到明天</button><button type="button" class="btn mini ghost" data-postpone="7">顺延一周</button></div>`).join('');
@@ -765,7 +795,41 @@ function renderToday() {
     setListTab('tasks');
   });
   $('#today-empty-new')?.addEventListener('click', () => openModal(null));
-  $('#today-sub').textContent = `${overdue.length} 过期 · ${todays.length} 今天 · 今日完成 ${doneToday.length}`;
+  $('#today-sub').textContent = `${inProgress.length} 进行中 · ${overdue.length} 过期 · ${todays.length} 今天 · 今日完成 ${doneToday.length}`;
+}
+
+/* ---------- 今天页就地快捕获 ---------- */
+async function createTodayQuickTask() {
+  const input = $('#today-quick-input');
+  const button = $('#today-quick-add');
+  const raw = String(input && input.value || '').trim();
+  if (!raw || !button || button.disabled) return;
+  setQuickCreateBusy(input, button, true);
+  try {
+    let data = { title: raw, pri: 2 };
+    try {
+      const parsed = await window.api.ai.parse(raw);
+      if (parsed && parsed.intent === 'create' && parsed.params && parsed.params.title) {
+        data = {
+          title: parsed.params.title,
+          pri: parsed.params.pri || 2,
+          due: parsed.params.due || null,
+          tags: parsed.params.tags || []
+        };
+      }
+    } catch (parseError) {
+      // 解析失败就按原文记下，不让捕获链路中断
+    }
+    await window.api.tasks.create(data);
+    input.value = '';
+    toast(`已创建「${data.title}」${data.due ? ' · ' + data.due : ''}`, 3000, null, 'ok');
+    await refreshTasksAfterMutation('待办已创建，但列表刷新失败');
+  } catch (error) {
+    toast('创建失败：' + error.message, 4000, null, 'err');
+  } finally {
+    setQuickCreateBusy(input, button, false);
+    if (input) input.focus();
+  }
 }
 
 /* ---------- 视图：清单（待办） ---------- */
@@ -896,13 +960,36 @@ function dailyReportFileName(dayOffset) {
   return `工作日报-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}.md`;
 }
 
+function reportPeriodLabel(period, offset) {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  const key = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  if (period === 'weekly') {
+    const day = now.getDay() || 7;
+    const monday = new Date(now);
+    monday.setDate(now.getDate() - (day - 1) + offset * 7);
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+    const name = offset === 0 ? '本周' : offset === -1 ? '上周' : offset === 1 ? '下周' : '';
+    return `${name ? name + ' · ' : ''}${key(monday)} ~ ${key(sunday)}`;
+  }
+  const day = new Date(now);
+  day.setDate(now.getDate() + offset);
+  const name = offset === 0 ? '今天' : offset === -1 ? '昨天' : offset === 1 ? '明天' : '';
+  return `${name ? name + ' · ' : ''}${key(day)}`;
+}
+
 /* ---------- 视图：记录 ---------- */
 let recordsRequest = 0;
+let reportPeriod = 'daily'; // 记录页报告周期：daily | weekly
+let reportOffset = 0; // 0=本期，负数=回看往期
 async function renderRecords() {
   const body = $('#records-body');
   if (!body || currentView !== 'records') return;
   const request = ++recordsRequest;
+  const focusedId = document.activeElement && document.activeElement.id;
   try {
+    body.innerHTML = '<div class="load-state" role="status"><span class="load-indicator" aria-hidden="true"></span><div><strong>正在读取工作记录</strong><span>稍候即可查看时间线</span></div></div>';
     const days = await window.api.worklog.get();
     if (request !== recordsRequest || currentView !== 'records') return;
     const now = new Date();
@@ -917,7 +1004,23 @@ async function renderRecords() {
     const cards = [['今日完成',done(today)],['全部待办',tasks.filter(t => !t._deleted && ['todo','doing'].includes(t.status)).length],['连续完成天数',streak],['本周完成',week]];
     $('#records-sub').textContent = '完成的事，都会留下记录';
     body.innerHTML = `<div class="record-metrics">${cards.map(([label,count]) => `<div><strong>${count}</strong><span>${label}</span></div>`).join('')}</div>
-      <div class="record-report"><label>报告周期 <select id="record-period"><option value="daily">日报</option><option value="weekly">周报</option></select></label> <button type="button" id="record-report">生成报告</button><pre id="record-report-output" aria-live="polite"></pre></div>
+      <div class="record-report">
+        <div class="report-controls">
+          <label>报告周期 <select id="record-period" aria-label="报告周期"><option value="daily"${reportPeriod === 'daily' ? ' selected' : ''}>日报</option><option value="weekly"${reportPeriod === 'weekly' ? ' selected' : ''}>周报</option></select></label>
+          <button type="button" class="btn mini ghost" id="record-prev" aria-label="查看上一周期" title="上一周期">‹</button>
+          <span class="report-period-label" id="record-period-label" aria-live="polite">${reportPeriodLabel(reportPeriod, reportOffset)}</span>
+          <button type="button" class="btn mini ghost" id="record-next" aria-label="查看下一周期" title="下一周期"${reportOffset >= 0 ? ' disabled' : ''}>›</button>
+          <button type="button" class="btn mini ghost" id="record-today"${reportOffset === 0 ? ' disabled' : ''}>回到本期</button>
+          <button type="button" id="record-report">生成报告</button>
+        </div>
+        <div class="report-output-wrap hidden" id="record-report-wrap">
+          <div class="report-output-actions">
+            <button type="button" class="btn mini ghost" id="record-copy">复制</button>
+            <button type="button" class="btn mini ghost" id="record-download">下载 Markdown</button>
+          </div>
+          <pre id="record-report-output" aria-live="polite"></pre>
+        </div>
+      </div>
       ${[...new Set([today,...Object.keys(days)])].sort().reverse().map(date => `<section class="record-day"><h3>${date}</h3>${(days[date]?.items || []).slice().reverse().map(item => `<p><time>${new Date(item.at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</time> ${item.type === 'task_done' ? '完成' : item.type === 'task_start' ? '开始' : '补充'} · ${esc(item.note || item.title)} ${item.type === 'note' ? `<button type="button" data-note-date="${date}" data-note-id="${item.id}">删除补充</button>` : ''}</p>`).join('') || '<p>暂无记录</p>'}<form data-note-form="${date}"><input aria-label="${date} 补充一句" maxlength="1000" required placeholder="补充一句"><button type="submit">保存补充</button></form></section>`).join('')}`;
     body.querySelectorAll('[data-note-form]').forEach(form => form.addEventListener('submit', async event => {
       event.preventDefault(); const button = form.querySelector('button'); button.disabled = true;
@@ -927,15 +1030,52 @@ async function renderRecords() {
     body.querySelectorAll('[data-note-id]').forEach(button => button.addEventListener('click', () => confirmDialog('删除这条手动补充？', async () => {
       await window.api.worklog.removeNote(button.dataset.noteDate, Number(button.dataset.noteId)); await renderRecords();
     })));
-    $('#record-report').addEventListener('click', async event => {
-      event.target.disabled = true;
-      try { $('#record-report-output').textContent = await window.api.data.report({ period: $('#record-period').value, offset: 0 }); }
-      catch(error) { toast(error.message,5000,null,'err'); } finally { event.target.disabled = false; }
+    const output = $('#record-report-output');
+    $('#record-period')?.addEventListener('change', (event) => {
+      reportPeriod = event.target.value === 'weekly' ? 'weekly' : 'daily';
+      reportOffset = 0;
+      renderRecords();
     });
+    $('#record-prev')?.addEventListener('click', () => { reportOffset = Math.max(-366, reportOffset - 1); renderRecords(); });
+    $('#record-next')?.addEventListener('click', () => { if (reportOffset < 0) { reportOffset += 1; renderRecords(); } });
+    $('#record-today')?.addEventListener('click', () => { reportOffset = 0; renderRecords(); });
+    $('#record-report')?.addEventListener('click', async event => {
+      event.target.disabled = true;
+      try {
+        const text = await window.api.data.report({ period: reportPeriod, offset: reportOffset });
+        if (output) output.textContent = text;
+        $('#record-report-wrap')?.classList.remove('hidden');
+      } catch(error) { toast(error.message,5000,null,'err'); } finally { event.target.disabled = false; }
+    });
+    $('#record-copy')?.addEventListener('click', async () => {
+      const text = output ? output.textContent || '' : '';
+      if (!text) { toast('请先生成报告', 3000, null, 'err'); return; }
+      try { await navigator.clipboard.writeText(text); toast('报告已复制'); }
+      catch(error) { toast('复制失败：' + error.message, 5000, null, 'err'); }
+    });
+    $('#record-download')?.addEventListener('click', () => {
+      const text = output ? output.textContent || '' : '';
+      if (!text) { toast('请先生成报告', 3000, null, 'err'); return; }
+      try {
+        const blob = new Blob([text], { type: 'text/markdown;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = reportPeriod === 'weekly' ? weeklyReportFileName(reportOffset) : dailyReportFileName(reportOffset);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 0);
+        toast('报告已下载');
+      } catch(error) { toast('下载失败：' + error.message, 5000, null, 'err'); }
+    });
+    // 周期/日期切换会整体重建记录区，恢复键盘焦点，避免掉到 body
+    if (focusedId) $('#' + focusedId)?.focus({ preventScroll: true });
   } catch(error) {
     if (request !== recordsRequest) return;
     body.innerHTML = '<p role="alert">工作记录读取失败</p><button id="record-retry" type="button">重试</button>';
     $('#record-retry')?.addEventListener('click', renderRecords);
+    $('#record-retry')?.focus({ preventScroll: true });
   }
 }
 
@@ -1949,6 +2089,12 @@ function renderMemoFilters() {
   const chip = (value, label) => `<button type="button" class="fchip ${memoFilter === value ? 'active' : ''}" aria-pressed="${memoFilter === value}" data-memo-filter="${esc(value)}">${esc(label)}</button>`;
   const tags = memoTagCounts().slice(0, 8);
   wrap.innerHTML = [chip('all', '全部'), chip('pinned', '置顶'), ...tags.map(([tag]) => chip(`tag:${tag}`, `#${tag}`))].join(' ');
+  // 重建 DOM 后必须同步 roving tabindex，否则筛选 chip 会退出 Tab 顺序
+  if (typeof wrap.querySelectorAll === 'function') {
+    Array.from(wrap.querySelectorAll('.fchip')).forEach((node) => {
+      node.tabIndex = node.getAttribute('aria-pressed') === 'true' ? 0 : -1;
+    });
+  }
 }
 
 function syncMemoDraftRow() {
@@ -3754,9 +3900,16 @@ function bindEvents() {
     openModal(null);
   });
 
-  // 清单页分区切换
+  // 清单页分区切换：未选中 tab 用 roving tabindex，必须提供方向键入口
   $('#list-tab-tasks')?.addEventListener('click', () => setListTab('tasks'));
   $('#list-tab-memos')?.addEventListener('click', () => setListTab('memos'));
+  $('.list-tabs')?.addEventListener('keydown', (event) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const next = event.key === 'ArrowLeft' || event.key === 'Home' ? 'tasks' : 'memos';
+    setListTab(next);
+    $(next === 'tasks' ? '#list-tab-tasks' : '#list-tab-memos')?.focus();
+  });
 
   // 标题栏
   $('#tb-min').addEventListener('click', () => window.api.window.minimize());
@@ -3846,7 +3999,20 @@ function bindEvents() {
       const active = memoFilterWrap.querySelector('.fchip.active') || chip;
       active.focus({ preventScroll: true });
     });
-    bindPressedGroupKeyboard(memoFilterWrap, '.fchip[data-memo-filter]');
+    // 用容器委托：chip 每次筛选都会被重建，直接绑在按钮上的方向键会丢失
+    memoFilterWrap.addEventListener('keydown', (event) => {
+      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+      const buttons = Array.from(memoFilterWrap.querySelectorAll('.fchip[data-memo-filter]'));
+      const current = buttons.indexOf(document.activeElement);
+      if (current < 0) return;
+      event.preventDefault();
+      const next = event.key === 'Home' ? 0
+        : event.key === 'End' ? buttons.length - 1
+        : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? (current - 1 + buttons.length) % buttons.length
+        : (current + 1) % buttons.length;
+      buttons[next].focus();
+      buttons[next].click();
+    });
   }
   ['memo-title', 'memo-tags', 'memo-content'].forEach((id) => {
     $(`#${id}`).addEventListener('input', scheduleMemoSave);
@@ -4014,6 +4180,12 @@ function bindEvents() {
   });
   $('#btn-quick-add').addEventListener('click', createQuickTask);
   $('#btn-new').addEventListener('click', () => openModal(null));
+  $('#today-quick-add')?.addEventListener('click', createTodayQuickTask);
+  $('#today-quick-input')?.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    e.preventDefault();
+    createTodayQuickTask();
+  });
 
   // 待办列表拖拽排序
   $('#tasks-list').addEventListener('dragstart', (e) => {
@@ -4497,7 +4669,9 @@ async function onTaskClick(e) {
     const key = 'd' + t.id;
     if (expandedIds.has(key)) expandedIds.delete(key);
     else expandedIds.add(key);
+    const previousIndex = Math.max(0, currentTaskRows().indexOf(row));
     renderAll();
+    focusTaskAfterMutation(t.id, previousIndex, '.task-title-btn');
   }
 }
 
@@ -4614,7 +4788,8 @@ function onTaskMenuKeyDown(event) {
     return;
   }
   if (event.key === 'Tab') {
-    closeTaskMenus(false);
+    event.preventDefault();
+    closeTaskMenus(true);
     return;
   }
   if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
