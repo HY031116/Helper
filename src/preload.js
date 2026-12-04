@@ -113,6 +113,12 @@ contextBridge.exposeInMainWorld('api', {
     copyText: (text) => ipcRenderer.invoke('feedback:copyText', text),
     saveDiagnostics: () => ipcRenderer.invoke('feedback:saveDiagnostics')
   },
+  /* 更新：检查只读，下载安装由主进程执行并需要用户确认 */
+  update: {
+    check: () => ipcRenderer.invoke('update:check'),
+    status: () => ipcRenderer.invoke('update:status'),
+    install: () => ipcRenderer.invoke('update:install')
+  },
   /* 桌宠 */
   pet: {
     setPosition: (pos) => ipcRenderer.invoke('pet:setPosition', pos),
@@ -136,7 +142,7 @@ contextBridge.exposeInMainWorld('api', {
   },
   /* 事件订阅 */
   on: (channel, cb) => {
-    const valid = ['app:new-task', 'app:focus-ai', 'app:open-task', 'app:reminder', 'app:switch-view', 'window:maximized', 'pet:remind', 'pet:theme', 'pet-panel:shown', 'pet-panel:visibility', 'tasks:changed', 'memos:changed'];
+    const valid = ['app:new-task', 'app:focus-ai', 'app:open-task', 'app:reminder', 'app:switch-view', 'app:update-progress', 'app:update-available', 'window:maximized', 'pet:remind', 'pet:theme', 'pet-panel:shown', 'pet-panel:visibility', 'tasks:changed', 'memos:changed'];
     if (!valid.includes(channel)) return;
     const listener = (_e, data) => cb(data);
     ipcRenderer.on(channel, listener);

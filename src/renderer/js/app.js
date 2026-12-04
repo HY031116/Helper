@@ -1173,6 +1173,32 @@ async function refreshFeedbackVersion() {
   }
 }
 
+function renderUpdateStatus(status) {
+  const node = $('#update-status');
+  if (!node || node.isConnected === false) return;
+  const install = $('#btn-update-install');
+  if (!status || status.error) {
+    node.textContent = status && status.error ? `检查失败：${status.error}` : '尚未检查';
+    if (install) install.classList.add('hidden');
+    return;
+  }
+  if (status.updateAvailable) {
+    node.textContent = `发现新版本 v${status.version}（当前 v${status.current}）`;
+    if (install) install.classList.remove('hidden');
+  } else {
+    node.textContent = `已是最新版本 v${status.current}`;
+    if (install) install.classList.add('hidden');
+  }
+}
+
+async function refreshUpdateStatus() {
+  try {
+    renderUpdateStatus(await window.api.update.status());
+  } catch (error) {
+    renderUpdateStatus(null);
+  }
+}
+
 function renderSettings() {
   const s = settings;
   const sw = (key, label, desc) => `
@@ -1331,6 +1357,17 @@ function renderSettings() {
       <div><div class="sr-t">当前版本</div><div class="sr-d" id="feedback-version" role="status" aria-live="polite">读取中…</div></div>
     </div>
     <div class="set-row">
+      <div><div class="sr-t">检查更新</div><div class="sr-d" id="update-status" role="status" aria-live="polite">尚未检查</div></div>
+      <div class="setting-actions">
+        <button type="button" class="btn mini ghost icon-text" id="btn-update-check" data-settings-scope="update">${uiIcon('refresh')}<span>检查更新</span></button>
+        <button type="button" class="btn mini icon-text hidden" id="btn-update-install" data-settings-scope="update">${uiIcon('download')}<span>下载并安装</span></button>
+      </div>
+    </div>
+    <div class="set-row">
+      <div><div class="sr-t">自动检查更新</div><div class="sr-d" id="update-auto-desc">启动后静默检查 GitHub Releases；下载与安装始终需要你确认。关闭更新不会改动数据目录。</div></div>
+      <button type="button" class="switch ${s.autoCheckUpdates ? 'on' : ''}" data-switch="autoCheckUpdates" role="switch" aria-checked="${!!s.autoCheckUpdates}" aria-label="自动检查更新" aria-describedby="update-auto-desc"></button>
+    </div>
+    <div class="set-row">
       <div><div class="sr-t">提交反馈</div><div class="sr-d" id="feedback-hint">打开 GitHub 反馈模板，或复制链接到浏览器。标题只含版本与系统信息。</div></div>
       <div class="setting-actions">
         <button type="button" class="btn mini ghost icon-text" id="btn-feedback-issues" data-settings-scope="feedback">${uiIcon('external')}<span>打开反馈页面</span></button>
@@ -1364,6 +1401,7 @@ function renderSettings() {
   renderMcpStatus();
   refreshMcpStatus();
   refreshFeedbackVersion();
+  refreshUpdateStatus();
 }
 
 function setSettingsNavActive(targetId) {
@@ -1683,6 +1721,32 @@ function bindSettingsEvents() {
     }, '保存诊断信息失败', 'feedback');
   });
 
+  $('#btn-update-check')?.addEventListener('click', (event) => {
+    runSettingsAction(event.currentTarget, '检查中…', async () => {
+      const status = await window.api.update.check();
+      renderUpdateStatus(status);
+      if (status.error) throw new Error(status.error);
+      toast(status.updateAvailable ? `发现新版本 v${status.version}` : '已是最新版本', 3000, null, 'ok');
+      return true;
+    }, '检查更新失败', 'update');
+  });
+
+  $('#btn-update-install')?.addEventListener('click', (event) => {
+    const button = event.currentTarget;
+    const status = $('#update-status')?.textContent || '';
+    confirmDialog(`下载并安装新版本？\n${status}\n安装完成后会自动重启应用。`, async () => {
+      button.disabled = true;
+      button.setAttribute('aria-busy', 'true');
+      toast('正在下载并安装，完成后会自动重启', 4000, null, 'ok');
+      window.api.update.install().catch((error) => {
+        button.disabled = false;
+        button.removeAttribute('aria-busy');
+        toast(`安装失败：${error.message}`, 5000, null, 'err');
+      });
+      return true;
+    }, '安装更新');
+  });
+
   $$('#settings-body .switch[data-switch]').forEach((sw) => {
     sw.addEventListener('click', async () => {
       const previous = sw.classList.contains('on');
@@ -1694,7 +1758,7 @@ function bindSettingsEvents() {
       sw.setAttribute('aria-busy', 'true');
       try {
         await window.api.settings.update({ [key]: on });
-        const names = { autoBackup: '自动备份', autoStart: '开机自启', notify: '系统通知提醒', petEnabled: '桌面桌宠' };
+        const names = { autoBackup: '自动备份', autoStart: '开机自启', notify: '系统通知提醒', petEnabled: '桌面桌宠', autoCheckUpdates: '自动检查更新' };
         toast(`已${on ? '开启' : '关闭'}「${names[key]}」`);
       } catch (error) {
         settings[key] = previous;
@@ -4504,6 +4568,14 @@ function bindEvents() {
 
   // 主进程事件
   window.api.on('app:new-task', () => { switchView('list'); setListTab('tasks'); openModal(null); });
+  window.api.on('app:update-progress', (payload) => {
+    const node = $('#update-status');
+    if (node && payload && payload.message) node.textContent = payload.message;
+  });
+  window.api.on('app:update-available', (payload) => {
+    refreshUpdateStatus();
+    toast(`发现新版本 v${payload && payload.version || ''}，可在设置中下载`, 5000, null, 'ok');
+  });
   window.api.on('app:focus-ai', () => {
     setAiPanelExpanded();
     $('#ai-input').focus();

@@ -12,12 +12,13 @@
 - **桌宠与系统集成**：常驻桌宠窗口、托盘、全局快捷键、开机自启、通知、提醒与重复任务。
 - **安全网**：回收站、撤销、确认、原子写入、本地优先数据。
 - **MCP 服务（默认关闭）**：可把待办/备忘录/日计划/报告开放给本机其他 AI agent，仅监听 127.0.0.1、Bearer token 鉴权。
+- **自动更新（默认关闭）**：设置 → 关于与反馈中可开启启动检查；发现新版本后由你确认下载安装，校验 SHA256 后只替换程序文件，不改动数据目录。
 
 已裁剪的能力不计划按旧契约恢复：看板、日历、统计仪表盘、手动批量多选 UI、子任务/项目/工时界面、独立 task-agent 窗口、daily-copilot、workflow-planner 等。
 
 ## 下载与运行
 
-从 [Releases](https://github.com/HY031116/Helper/releases) 下载最新版（当前 `v0.3.4`）的 `WorkHelper-*.win-x64.zip`。
+从 [Releases](https://github.com/HY031116/Helper/releases) 下载最新版（当前 `v0.4.0`）的 `WorkHelper-*.win-x64.zip`。
 **完整解压到新文件夹后再运行 `WorkHelper.exe`**，不要在 ZIP 内直接运行。可用 `SHA256SUMS.txt` 校验。Windows x64 便携包，无安装器、未提供代码签名。
 
 数据目录为 `%APPDATA%/work-helper/data`，替换程序文件不会迁移或删除现有数据。
@@ -63,7 +64,7 @@ git diff --check
 - [产品需求与数据契约](docs/PRD.md)
 - [轻量化验收记录](docs/lightweight-validation.md)
 - [MCP 服务使用说明](MCP_GUIDE.md)
-- [版本说明](docs/release-0.3.4.md) · [0.3.3](docs/release-0.3.3.md) · [0.3.2](docs/release-0.3.2.md) · [0.3.1](docs/release-0.3.1.md) · [0.3.0](docs/release-0.3.0.md)
+- [版本说明](docs/release-0.4.0.md) · [0.3.4](docs/release-0.3.4.md) · [0.3.3](docs/release-0.3.3.md) · [0.3.2](docs/release-0.3.2.md) · [0.3.1](docs/release-0.3.1.md) · [0.3.0](docs/release-0.3.0.md)
 - [开发者/AI 代理协作约定](AGENTS.md) · [评估器说明](AGENT_EVALUATION.md)
 
 ## 反馈

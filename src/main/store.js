@@ -229,6 +229,7 @@ function getDefaultSettings() {
   return {
     autoBackup: true,
     autoStart: false,
+    autoCheckUpdates: false, // 自动检查更新默认关闭，下载与安装始终需要用户确认
     notify: true,
     theme: 'glass', // 'glass' | 'mono' | 'dark' 默认液态玻璃；旧 light/auto 由渲染端归一为 glass
     aiStage: 'mock', // 'mock' | 'llm' 默认本地规则引擎，用户显式选择后才调用真实模型

@@ -2968,6 +2968,26 @@ test('备忘录工作区跟随主题令牌，正文不再套可见边框', () =>
   assert.match(themesCss, /html\[data-theme="mono"\][\s\S]*?\.memo-workspace \{ box-shadow: none;/);
 });
 
+test('自动更新：设置入口、默认关闭与 IPC 链路一致', () => {
+  assert.match(app, /id="btn-update-check" data-settings-scope="update"/);
+  assert.match(app, /id="btn-update-install" data-settings-scope="update"/);
+  assert.match(app, /data-switch="autoCheckUpdates"/);
+  assert.match(app, /autoCheckUpdates: '自动检查更新'/);
+  assert.match(app, /function renderUpdateStatus\(status\)/);
+  assert.match(app, /window\.api\.update\.check\(\)/);
+  assert.match(app, /window\.api\.update\.install\(\)/);
+  assert.match(preload, /check: \(\) => ipcRenderer\.invoke\('update:check'\)/);
+  assert.match(preload, /install: \(\) => ipcRenderer\.invoke\('update:install'\)/);
+  assert.match(preload, /'app:update-progress', 'app:update-available'/);
+  assert.match(main, /ipcMain\.handle\('update:check'/);
+  assert.match(main, /ipcMain\.handle\('update:install'/);
+  assert.match(main, /sha256Matches\(fs\.readFileSync\(zipPath\), expected\)/);
+  assert.match(main, /app\.relaunch\(\{ execPath: newExe \}\)/);
+  assert.match(main, /scheduleAutoUpdateCheck\(\)/);
+  const storeSource = fs.readFileSync(path.join(ROOT, 'src/main/store.js'), 'utf8');
+  assert.match(storeSource, /autoCheckUpdates: false/);
+});
+
 test('记录视图：报告可回看往期、切换周期并复制下载，下一期不越过本期', async () => {
   const listener = () => ({ addEventListener(event, handler) { this.handler = handler; } });
   const body = { innerHTML: '', querySelectorAll: () => [] };

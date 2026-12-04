@@ -9,6 +9,11 @@ const { app, BrowserWindow, Tray, Menu, Notification, globalShortcut, ipcMain, n
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const { execFile } = require('child_process');
+const { promisify } = require('util');
+const { Readable } = require('stream');
+const { pipeline } = require('stream/promises');
+const runCommand = promisify(execFile);
 
 app.setName('工作台助手');
 
@@ -26,6 +31,7 @@ if (isolatedDataArg) {
 const store = require('./main/store');
 const ai = require('./main/ai');
 const feedback = require('./main/feedback');
+const updater = require('./main/update');
 const { RequestCoordinator } = require('./main/agent/request-coordinator');
 const { createMcpBridge } = require('./mcp/bridge');
 const { version: APP_VERSION } = require('../package.json');
@@ -505,6 +511,98 @@ function collectDiagnostics() {
   });
 }
 
+/* ---------- 自动更新 ---------- */
+let cachedUpdate = null;
+let updateBusy = false;
+
+function updateHeaders() {
+  return { 'User-Agent': `WorkHelper/${APP_VERSION}`, Accept: 'application/vnd.github+json' };
+}
+
+function reportUpdateProgress(stage, message) {
+  sendWhenReady(mainWindow, 'app:update-progress', { stage, message });
+}
+
+async function checkForUpdate() {
+  const response = await fetch(updater.API_URL, { headers: updateHeaders() });
+  if (!response.ok) throw new Error(`GitHub 返回 ${response.status}`);
+  const info = updater.parseRelease(await response.json());
+  if (!info) throw new Error('未找到可用的 Windows 发布包');
+  cachedUpdate = Object.assign({}, info, {
+    current: APP_VERSION,
+    updateAvailable: updater.isNewer(APP_VERSION, info.version),
+    checkedAt: Date.now()
+  });
+  return cachedUpdate;
+}
+
+async function downloadFile(url, destination) {
+  const response = await fetch(url, { headers: updateHeaders() });
+  if (!response.ok) throw new Error(`下载失败（${response.status}）`);
+  await pipeline(Readable.fromWeb(response.body), fs.createWriteStream(destination));
+}
+
+async function installUpdate() {
+  if (updateBusy) throw new Error('已有更新任务正在进行');
+  if (!cachedUpdate || !cachedUpdate.updateAvailable) throw new Error('请先检查到可用更新');
+  if (process.platform !== 'win32') throw new Error('当前平台不支持自动替换便携包');
+  updateBusy = true;
+  const workDir = path.join(os.tmpdir(), `work-helper-update-${Date.now()}`);
+  try {
+    fs.mkdirSync(workDir, { recursive: true });
+    reportUpdateProgress('downloading', '正在下载新版本…');
+    const zipPath = path.join(workDir, cachedUpdate.zipName);
+    await downloadFile(cachedUpdate.zipUrl, zipPath);
+
+    reportUpdateProgress('verifying', '正在校验文件完整性…');
+    const sumsResponse = await fetch(cachedUpdate.sumsUrl, { headers: updateHeaders() });
+    if (!sumsResponse.ok) throw new Error(`校验文件下载失败（${sumsResponse.status}）`);
+    const expected = updater.checksumFor(await sumsResponse.text(), cachedUpdate.zipName);
+    if (!expected || !updater.sha256Matches(fs.readFileSync(zipPath), expected)) {
+      throw new Error('SHA256 校验失败，已停止安装');
+    }
+
+    // 解压到现有版本目录的同级新目录，不覆盖正在运行的程序，也不触碰数据目录
+    const releasesRoot = path.dirname(path.dirname(process.execPath));
+    const targetDir = path.join(releasesRoot, `WorkHelper-${cachedUpdate.version}-win-x64`);
+    if (fs.existsSync(targetDir)) fs.rmSync(targetDir, { recursive: true, force: true });
+    reportUpdateProgress('extracting', '正在安装新版本…');
+    const quote = (value) => `'${String(value).replace(/'/g, "''")}'`;
+    await runCommand('powershell', [
+      '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
+      `Expand-Archive -LiteralPath ${quote(zipPath)} -DestinationPath ${quote(targetDir)} -Force`
+    ]);
+    const newExe = path.join(targetDir, 'WorkHelper.exe');
+    if (!fs.existsSync(newExe)) throw new Error('新版本程序文件不完整');
+
+    reportUpdateProgress('restarting', '安装完成，正在重启…');
+    app.relaunch({ execPath: newExe });
+    setTimeout(() => app.exit(0), 150);
+    return { ok: true, version: cachedUpdate.version };
+  } finally {
+    updateBusy = false;
+  }
+}
+
+function scheduleAutoUpdateCheck() {
+  if (!store.getSettings().autoCheckUpdates) return;
+  setTimeout(async () => {
+    try {
+      const result = await checkForUpdate();
+      if (result.updateAvailable) {
+        sendWhenReady(mainWindow, 'app:update-available', { version: result.version, notes: result.notes });
+        if (Notification.isSupported()) {
+          const notice = new Notification({ title: '发现新版本', body: `WorkHelper ${result.version} 可更新，请在设置中查看`, icon: APP_ICON_PATH });
+          notice.on('click', () => sendToMain('app:switch-view', 'settings'));
+          notice.show();
+        }
+      }
+    } catch (error) {
+      console.error('[update] 自动检查失败:', error.message);
+    }
+  }, 5000);
+}
+
 /* ---------- IPC ---------- */
 function registerIpc() {
   // 待办
@@ -783,6 +881,15 @@ function registerIpc() {
     }
   });
 
+  // 更新：检查只读；下载安装必须经设置页按钮触发，且经过 SHA256 校验
+  ipcMain.handle('update:check', async () => {
+    if (updateBusy) throw new Error('已有更新任务正在进行');
+    try { return await checkForUpdate(); }
+    catch (error) { return { ok: false, error: error.message, current: APP_VERSION, checkedAt: Date.now() }; }
+  });
+  ipcMain.handle('update:status', () => cachedUpdate);
+  ipcMain.handle('update:install', () => installUpdate());
+
   // 桌宠拖动过程中只移动窗口，结束时再持久化，避免高频写盘。
   ipcMain.handle('pet:setPosition', (e, pos) => {
     if (petWindow && pos && typeof pos.x === 'number' && typeof pos.y === 'number') {
@@ -908,6 +1015,7 @@ app.whenReady().then(() => {
   registerShortcuts();
   applyAutoStart();
   startReminderEngine();
+  scheduleAutoUpdateCheck();
   // MCP 默认关闭，只有用户显式开启过才监听本机回环端口。
   if (store.getSettings().mcpEnabled) {
     syncMcpService(true).catch((error) => console.error('[mcp] 启动失败:', error && error.message));
