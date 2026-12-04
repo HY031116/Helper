@@ -1,5 +1,7 @@
 # 更新日志
 
+> 项目已归档，不再维护。历史版本保留作技术参考。
+
 本文件记录用户可见的版本变更。开发过程与验收细节见 [轻量化验收记录](docs/lightweight-validation.md)，完整发布说明与下载包见 [Releases](https://github.com/HY031116/Helper/releases)。
 
 ## [0.4.0] - 2026-12-04
